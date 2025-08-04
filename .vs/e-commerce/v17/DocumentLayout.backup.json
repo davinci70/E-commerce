@@ -1,0 +1,62 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\pc\\My_battlefield\\APIs\\e-commerce v2\\e-commerce\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{D241791F-4977-469A-B1B4-23B0808B3E05}|e-commerce.csproj|c:\\users\\pc\\my_battlefield\\apis\\e-commerce v2\\e-commerce\\services\\service\\userservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{D241791F-4977-469A-B1B4-23B0808B3E05}|e-commerce.csproj|solutionrelative:services\\service\\userservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D241791F-4977-469A-B1B4-23B0808B3E05}|e-commerce.csproj|c:\\users\\pc\\my_battlefield\\apis\\e-commerce v2\\e-commerce\\mapping\\mappingconfigurations.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{D241791F-4977-469A-B1B4-23B0808B3E05}|e-commerce.csproj|solutionrelative:mapping\\mappingconfigurations.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 3,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{eefa5220-e298-11d0-8f78-00a0c9110057}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{34e76e81-ee4a-11d0-ae2e-00a0c90fffc3}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "MappingConfigurations.cs",
+              "DocumentMoniker": "C:\\Users\\pc\\My_battlefield\\APIs\\e-commerce v2\\e-commerce\\Mapping\\MappingConfigurations.cs",
+              "RelativeDocumentMoniker": "Mapping\\MappingConfigurations.cs",
+              "ToolTip": "C:\\Users\\pc\\My_battlefield\\APIs\\e-commerce v2\\e-commerce\\Mapping\\MappingConfigurations.cs",
+              "RelativeToolTip": "Mapping\\MappingConfigurations.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAwAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-08-04T17:32:53.135Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "UserService.cs",
+              "DocumentMoniker": "C:\\Users\\pc\\My_battlefield\\APIs\\e-commerce v2\\e-commerce\\Services\\Service\\UserService.cs",
+              "RelativeDocumentMoniker": "Services\\Service\\UserService.cs",
+              "ToolTip": "C:\\Users\\pc\\My_battlefield\\APIs\\e-commerce v2\\e-commerce\\Services\\Service\\UserService.cs*",
+              "RelativeToolTip": "Services\\Service\\UserService.cs*",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAACoAAAAgAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-08-04T16:44:23.587Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
