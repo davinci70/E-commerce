@@ -1,4 +1,4 @@
-﻿namespace e_commerce.Contracts.Products;
+namespace e_commerce.Contracts.Products;
 
 public record UpdateProductRequest(
     string Name,
@@ -8,7 +8,7 @@ public record UpdateProductRequest(
     decimal Price,
     decimal Discount,
     int StockQuantity,
-    IFormFile ThumbnailUrl,
+    IFormFile? ThumbnailUrl,
     List<int>? RemoveImagesIds,
     List<IFormFile>? ProductImages
 );
