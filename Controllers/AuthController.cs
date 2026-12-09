@@ -13,7 +13,7 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
     [HttpPost("")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
-        var authResult = await _authService.getTokenAsync(request.email, request.password, cancellationToken);
+        var authResult = await _authService.getTokenAsync(request.Email, request.Password, cancellationToken);
 
         return authResult.IsSuccess
             ? Ok(authResult.Value)

@@ -138,10 +138,4 @@ public class ProductService(ApplicationDbContext context, CloudinaryService clou
 
         return Result.Success(products);
     }
-        
-        //=> await _context.Products
-    //    .Where(x => x.ProductTypeId == Id)
-    //    .ProjectToType<ProductsInCategoryResponse>()
-    //    .AsNoTracking()
-    //    .ToListAsync(cancellationToken);
 }
