@@ -15,7 +15,7 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("")]
@@ -26,7 +26,7 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new {id = result.Value.Id}, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPut("{Id}")]
@@ -37,7 +37,7 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpDelete("{Id}")]
@@ -48,7 +48,7 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpGet("customer-reviews")]
@@ -59,7 +59,7 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpGet("{productId}/product-reviews")]
@@ -70,6 +70,6 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

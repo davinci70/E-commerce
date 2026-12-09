@@ -17,7 +17,7 @@ public class OrderController(IOrderService orderService) : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpGet("customer-orders")]
@@ -39,7 +39,7 @@ public class OrderController(IOrderService orderService) : ControllerBase
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("add-by-admin/{UserId}")]
@@ -50,7 +50,7 @@ public class OrderController(IOrderService orderService) : ControllerBase
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPut("{Id}")]
@@ -61,7 +61,7 @@ public class OrderController(IOrderService orderService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent()
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpPut("update-by-admin/{Id}/userId/{UserId}")]
@@ -72,7 +72,7 @@ public class OrderController(IOrderService orderService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPut("{Id}/toggle-status")]
@@ -83,6 +83,6 @@ public class OrderController(IOrderService orderService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

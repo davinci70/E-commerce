@@ -26,7 +26,7 @@ public class ProductTypesController(IProductTypeService productTypeService) : Co
 
         return resut.IsSuccess
             ? Ok(resut.Value)
-            : resut.ToProplem();
+            : resut.ToProblem();
     }
 
     [HttpPost("")]
@@ -36,7 +36,7 @@ public class ProductTypesController(IProductTypeService productTypeService) : Co
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPut("{Id}")]
@@ -46,7 +46,7 @@ public class ProductTypesController(IProductTypeService productTypeService) : Co
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpDelete("{Id}")]
@@ -56,6 +56,6 @@ public class ProductTypesController(IProductTypeService productTypeService) : Co
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }
