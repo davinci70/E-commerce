@@ -1,11 +1,11 @@
 ﻿
-using static System.Net.Mime.MediaTypeNames;
-using System.Linq.Dynamic.Core;
-
 namespace e_commerce.Services.Service;
 
 public class ProductTypeService(ApplicationDbContext context, CloudinaryService cloudinaryService) : IProductTypeService
 {
+    private static readonly string[] SortableColumns =
+        [nameof(ProductType.Id), nameof(ProductType.Title), nameof(ProductType.CreatedOn)];
+
     private readonly ApplicationDbContext _context = context;
     private readonly CloudinaryService _cloudinaryService = cloudinaryService;
 
@@ -18,12 +18,8 @@ public class ProductTypeService(ApplicationDbContext context, CloudinaryService 
             query = query.Where(x => x.Title.Contains(filters.SearchValue));
         }
 
-        if (!string.IsNullOrEmpty(filters.SortColumn))
-        {
-            query = query.OrderBy($"{filters.SortColumn} {filters.SortDirection}");
-        }
-
         var source = query
+            .ApplySort(filters, SortableColumns)
             .ProjectToType<ProductTypeResponse>()
             .AsNoTracking();
 
@@ -88,6 +84,11 @@ public class ProductTypeService(ApplicationDbContext context, CloudinaryService 
 
         if (productType is null)
             return Result.Failure(ProductTypeErrors.ProductTypeNotFound);
+
+        var hasProducts = await _context.Products.AnyAsync(p => p.ProductTypeId == Id && !p.IsDeleted, cancellationToken);
+
+        if (hasProducts)
+            return Result.Failure(ProductTypeErrors.HasProducts);
 
         _context.ProductTypes.Remove(productType);
         await _context.SaveChangesAsync(cancellationToken);

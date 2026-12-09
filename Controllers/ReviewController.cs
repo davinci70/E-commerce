@@ -7,8 +7,8 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
 {
     private readonly IReviewService _reviewService = reviewService;
 
-    [HttpGet("{Id}")]
-    [HasPermission(Permissions.GetReviews)]
+    [HttpGet("{id:int}")]
+    [AllowAnonymous]
     public async Task<IActionResult> Get([FromRoute] int Id, CancellationToken cancellationToken)
     {
         var result = await _reviewService.GetAsync(Id, cancellationToken);
@@ -62,8 +62,8 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
             : result.ToProblem();
     }
     
-    [HttpGet("{productId}/product-reviews")]
-    [HasPermission(Permissions.GetReviews)]
+    [HttpGet("{productId:int}/product-reviews")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetProductReviews(int productId, CancellationToken cancellationToken)
     {
         var result = await _reviewService.GetProductReviewsAsync(productId, cancellationToken);

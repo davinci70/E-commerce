@@ -8,8 +8,8 @@ public class ProductController(IProductService productService) : ControllerBase
 {
     private readonly IProductService _productService = productService;
 
-    [HttpGet("{Id}")]
-    //[HasPermission(Permissions.GetProducts)]
+    [HttpGet("{id:int}")]
+    [AllowAnonymous]
     public async Task<IActionResult> Get([FromRoute] int Id, CancellationToken cancellationToken)
     {
         var result = await _productService.GetAsync(Id, cancellationToken);
@@ -19,12 +19,12 @@ public class ProductController(IProductService productService) : ControllerBase
             : result.ToProblem();
     }
 
-    [HttpGet("ProductType/{ProductTypeId}")]
-    public async Task<IActionResult> GetByProductTypeId([FromRoute] int ProductTypeId, [FromQuery] RequestFilters filters, CancellationToken cancellationToken)
-        => Ok(await _productService.GetByProductTypeIdAsync(ProductTypeId, filters, cancellationToken));
+    [HttpGet("ProductType/{productTypeId:int}")]
+    public async Task<IActionResult> GetByProductTypeId([FromRoute] int productTypeId, [FromQuery] RequestFilters filters, CancellationToken cancellationToken)
+        => Ok(await _productService.GetByProductTypeIdAsync(productTypeId, filters, cancellationToken));
     
     [HttpGet("")]
-    [HasPermission(Permissions.GetProducts)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll([FromQuery] RequestFilters filters, CancellationToken cancellationToken)
     {
         var result = await _productService.GetAllAsync(filters, cancellationToken);

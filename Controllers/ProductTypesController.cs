@@ -2,27 +2,29 @@
 
 [Route("api/[controller]")]
 [ApiController]
-[Authorize(Roles = DefaultRoles.Admin)]
 public class ProductTypesController(IProductTypeService productTypeService) : ControllerBase
 {
     private readonly IProductTypeService _productTypeService = productTypeService;
 
     [HttpGet("")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll([FromQuery] RequestFilters filters, CancellationToken cancellationToken)
     {
         return Ok(await _productTypeService.GetAllAsync(filters, cancellationToken));
     }
     
     [HttpGet("Lockup")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetLockup(CancellationToken cancellationToken)
     {
         return Ok(await _productTypeService.LockupAsync(cancellationToken));
     }
 
-    [HttpGet("{Id}")]
-    public async Task<IActionResult> Get(int Id, CancellationToken cancellationToken)
+    [HttpGet("{id:int}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Get(int id, CancellationToken cancellationToken)
     {
-        var resut = await _productTypeService.GetAsync(Id, cancellationToken);
+        var resut = await _productTypeService.GetAsync(id, cancellationToken);
 
         return resut.IsSuccess
             ? Ok(resut.Value)
@@ -30,6 +32,7 @@ public class ProductTypesController(IProductTypeService productTypeService) : Co
     }
 
     [HttpPost("")]
+    [Authorize(Roles = DefaultRoles.Admin)]
     public async Task<IActionResult> Add([FromForm] ProductTypeRequest request, CancellationToken cancellationToken)
     {
         var result = await _productTypeService.AddAsync(request, cancellationToken);
@@ -39,20 +42,22 @@ public class ProductTypesController(IProductTypeService productTypeService) : Co
             : result.ToProblem();
     }
 
-    [HttpPut("{Id}")]
-    public async Task<IActionResult> Update(int Id,[FromForm]  ProductTypeRequest request, CancellationToken cancellationToken)
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = DefaultRoles.Admin)]
+    public async Task<IActionResult> Update(int id,[FromForm]  ProductTypeRequest request, CancellationToken cancellationToken)
     {
-        var result = await _productTypeService.UpdateAsync(Id, request, cancellationToken);
+        var result = await _productTypeService.UpdateAsync(id, request, cancellationToken);
 
         return result.IsSuccess
             ? NoContent() 
             : result.ToProblem();
     }
     
-    [HttpDelete("{Id}")]
-    public async Task<IActionResult> Delete(int Id, CancellationToken cancellationToken)
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = DefaultRoles.Admin)]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
-        var result = await _productTypeService.DeleteAsync(Id, cancellationToken);
+        var result = await _productTypeService.DeleteAsync(id, cancellationToken);
 
         return result.IsSuccess
             ? NoContent() 
