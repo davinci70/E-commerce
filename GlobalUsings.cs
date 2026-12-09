@@ -28,6 +28,7 @@ global using e_commerce.Contracts.Addresses;
 global using e_commerce.Contracts.Products;
 global using e_commerce.Contracts.Carts;
 global using e_commerce.Contracts.Orders;
+global using e_commerce.Contracts.Payments;
 global using e_commerce.Contracts.Reviews;
 global using e_commerce.Contracts.Wishlists;
 global using e_commerce.Authentication.Filters;
