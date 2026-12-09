@@ -3,6 +3,7 @@ global using e_commerce.Abstractions;
 global using e_commerce.Abstractions.Consts;
 global using e_commerce.Contracts.Carts;
 global using e_commerce.Contracts.Orders;
+global using e_commerce.Contracts.Reviews;
 global using e_commerce.Entities;
 global using e_commerce.Errors;
 global using e_commerce.Mapping;
