@@ -8,7 +8,7 @@ public record OrderResponse(
     string UserPhone,
     DateTime OrderDate,
     decimal TotalPrice,
-    string status,
+    string Status,
     List<OrderItemResponse> OrderItems,
     OrderAddressResponse ShippingAddress
 );

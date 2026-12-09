@@ -1,35 +1,40 @@
-﻿
-using CloudinaryDotNet.Actions;
-
 namespace e_commerce.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize]
 public class OrderController(IOrderService orderService) : ControllerBase
 {
     private readonly IOrderService _orderService = orderService;
 
-    [HttpGet("{Id}")]
-    [HasPermission(Permissions.GetOrderInfo)]
-    public async Task<IActionResult> Get([FromRoute] int Id, CancellationToken cancellationToken)
-    {
-        var result = await _orderService.GetByIdAsync(Id, cancellationToken);
+    private bool IsAdmin => User.IsInRole(DefaultRoles.Admin);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : result.ToProblem();
+    [HttpGet("{id:int}")]
+    [HasPermission(Permissions.GetOrderInfo)]
+    public async Task<IActionResult> Get([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        var result = await _orderService.GetByIdAsync(id, User.GetUserId()!, IsAdmin, cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
-    
+
     [HttpGet("customer-orders")]
     [HasPermission(Permissions.GetOrderInfo)]
-    public async Task<IActionResult> GetByUserId(CancellationToken cancellationToken) =>
-        Ok(await _orderService.GetByUserIdAsync(User.GetUserId()!, cancellationToken));
-    
-    [HttpGet("")]
-    [HasPermission(Permissions.GetOrderInfo)]
-    public async Task<IActionResult> GetAll(CancellationToken cancellationToken) =>
-        Ok(await _orderService.GetAllAsync(cancellationToken));
+    public async Task<IActionResult> GetByUserId([FromQuery] RequestFilters filters, CancellationToken cancellationToken)
+    {
+        var result = await _orderService.GetByUserIdAsync(User.GetUserId()!, filters, cancellationToken);
 
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
+    }
+
+    [HttpGet("")]
+    [Authorize(Roles = DefaultRoles.Admin)]
+    public async Task<IActionResult> GetAll([FromQuery] RequestFilters filters, CancellationToken cancellationToken)
+    {
+        var result = await _orderService.GetAllAsync(filters, cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
+    }
 
     [HttpPost("")]
     [HasPermission(Permissions.PlaceOrder)]
@@ -42,47 +47,44 @@ public class OrderController(IOrderService orderService) : ControllerBase
             : result.ToProblem();
     }
 
-    [HttpPost("add-by-admin/{UserId}")]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> AddByAdmin([FromRoute] string UserId, [FromBody] OrderRequest request, CancellationToken cancellationToken)
+    [HttpPost("add-by-admin/{userId}")]
+    [Authorize(Roles = DefaultRoles.Admin)]
+    public async Task<IActionResult> AddByAdmin([FromRoute] string userId, [FromBody] OrderRequest request, CancellationToken cancellationToken)
     {
-        var result = await _orderService.AddAsync(UserId, request, cancellationToken);
+        var result = await _orderService.AddAsync(userId, request, cancellationToken);
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value)
             : result.ToProblem();
     }
 
-    [HttpPut("{Id}")]
+    [HttpPut("{id:int}")]
     [HasPermission(Permissions.UpdateOrder)]
-    public async Task<IActionResult> Update([FromRoute] int Id, [FromBody] OrderRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Update([FromRoute] int id, [FromBody] OrderRequest request, CancellationToken cancellationToken)
     {
-        var result = await _orderService.UpdateAsync(Id, User.GetUserId()!, request, cancellationToken);
+        var result = await _orderService.UpdateAsync(id, User.GetUserId()!, IsAdmin, request, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : result.ToProblem();
-    }
-    
-    [HttpPut("update-by-admin/{Id}/userId/{UserId}")]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> UpdateByAdmin([FromRoute] int Id, [FromRoute] string UserId, [FromBody] OrderRequest request, CancellationToken cancellationToken)
-    {
-        var result = await _orderService.UpdateAsync(Id, UserId, request, cancellationToken);
-
-        return result.IsSuccess
-            ? NoContent()
-            : result.ToProblem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
-    [HttpPut("{Id}/toggle-status")]
-    [HasPermission(Permissions.UpdateOrder)]
-    public async Task<IActionResult> ToggleStatus([FromRoute] int Id, OrderStatus.enOrderStatus enOrderStatus, CancellationToken cancellationToken)
+    [HttpPut("update-by-admin/{id:int}/userId/{userId}")]
+    [Authorize(Roles = DefaultRoles.Admin)]
+    public async Task<IActionResult> UpdateByAdmin([FromRoute] int id, [FromRoute] string userId, [FromBody] OrderRequest request, CancellationToken cancellationToken)
     {
-        var result = await _orderService.ToggleStatusAsync(Id, User.GetUserId()!, enOrderStatus, cancellationToken);
+        var result = await _orderService.UpdateAsync(id, userId, isAdmin: true, request, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : result.ToProblem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
+    }
+
+    [HttpPut("{id:int}/status")]
+    [HasPermission(Permissions.UpdateOrder)]
+    public async Task<IActionResult> UpdateStatus(
+        [FromRoute] int id,
+        [FromQuery] OrderStatus.enOrderStatus status,
+        CancellationToken cancellationToken)
+    {
+        var result = await _orderService.UpdateStatusAsync(id, User.GetUserId()!, IsAdmin, status, cancellationToken);
+
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 }
