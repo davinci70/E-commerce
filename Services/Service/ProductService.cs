@@ -1,9 +1,10 @@
-﻿using System.Linq.Dynamic.Core;
-
-namespace e_commerce.Services.Service;
+﻿namespace e_commerce.Services.Service;
 
 public class ProductService(ApplicationDbContext context, CloudinaryService cloudinaryService) : IProductService
 {
+    private static readonly string[] SortableColumns =
+        [nameof(Product.Id), nameof(Product.Name), nameof(Product.Price), nameof(Product.Discount), nameof(Product.StockQuantity), nameof(Product.CreatedOn)];
+
     private readonly ApplicationDbContext _context = context;
     private readonly CloudinaryService _cloudinaryService = cloudinaryService;
 
@@ -39,12 +40,8 @@ public class ProductService(ApplicationDbContext context, CloudinaryService clou
             query = query.Where(x => x.Name.Contains(filters.SearchValue));
         }
 
-        if (!string.IsNullOrEmpty(filters.SortColumn))
-        {
-            query = query.OrderBy($"{filters.SortColumn} {filters.SortDirection}");
-        }
-
         var source = query
+            .ApplySort(filters, SortableColumns)
             .ProjectToType<ProductResponse>()
             .AsNoTracking();
 
@@ -76,7 +73,10 @@ public class ProductService(ApplicationDbContext context, CloudinaryService clou
             return Result.Failure<ProductResponse>(ProductTypeErrors.ProductTypeNotFound);
 
         currentProduct = request.Adapt(currentProduct);
-        currentProduct.ThumbnailUrl = await _cloudinaryService.UploadImageAsync(request.ThumbnailUrl);
+
+        // Only touch Cloudinary when a replacement thumbnail was actually sent.
+        if (request.ThumbnailUrl is not null)
+            currentProduct.ThumbnailUrl = await _cloudinaryService.UploadImageAsync(request.ThumbnailUrl);
 
         if (request.RemoveImagesIds != null && request.RemoveImagesIds.Any())
         {
@@ -129,12 +129,8 @@ public class ProductService(ApplicationDbContext context, CloudinaryService clou
             query = query.Where(x => x.Name.Contains(filters.SearchValue));
         }
 
-        if (!string.IsNullOrEmpty(filters.SortColumn))
-        {
-            query = query.OrderBy($"{filters.SortColumn} {filters.SortDirection}");
-        }
-
         var source = query
+            .ApplySort(filters, SortableColumns)
             .ProjectToType<ProductsInCategoryResponse>()
             .AsNoTracking();
 
@@ -142,10 +138,4 @@ public class ProductService(ApplicationDbContext context, CloudinaryService clou
 
         return Result.Success(products);
     }
-        
-        //=> await _context.Products
-    //    .Where(x => x.ProductTypeId == Id)
-    //    .ProjectToType<ProductsInCategoryResponse>()
-    //    .AsNoTracking()
-    //    .ToListAsync(cancellationToken);
 }

@@ -1,7 +1,7 @@
-﻿namespace e_commerce.Services.IService;
+namespace e_commerce.Services.IService;
 
 public interface IPaymentService
 {
-    public Task<Result> CreatePaymentAsync(int orderId, string UserId, CancellationToken cancellationToken = default);
-    public Task<Result> WebhookAsync(CancellationToken cancellationToken = default);
+    Task<Result<CreatePaymentResponse>> CreatePaymentAsync(int orderId, string userId, CancellationToken cancellationToken = default);
+    Task<Result> WebhookAsync(CancellationToken cancellationToken = default);
 }

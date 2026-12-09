@@ -4,10 +4,10 @@ public class LoginRequestValidator : AbstractValidator<LoginRequest>
 {
     public LoginRequestValidator()
     {
-        RuleFor(x => x.email)
+        RuleFor(x => x.Email)
             .NotEmpty()
             .EmailAddress();
 
-        RuleFor(x => x.password).NotEmpty();
+        RuleFor(x => x.Password).NotEmpty();
     }
 }

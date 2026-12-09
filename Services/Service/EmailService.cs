@@ -1,7 +1,6 @@
-﻿using MailKit.Net.Smtp;
+using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
-using e_commerce.Settings;
 
 namespace e_commerce.Services.Service;
 
@@ -10,30 +9,28 @@ public class EmailService(IOptions<MailSettings> mailSettings, ILogger<EmailServ
     private readonly MailSettings _mailSettings = mailSettings.Value;
     private readonly ILogger<EmailService> _logger = logger;
 
-    public async Task SendEmailAsync(string email, string subject, string htmlMessage)
+    public async Task SendEmailAsync(string email, string subject, string htmlMessage, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(_mailSettings.Host) || string.IsNullOrWhiteSpace(_mailSettings.Mail))
+            throw new InvalidOperationException("MailSettings:Host and MailSettings:Mail must be configured before sending email.");
+
         var message = new MimeMessage
         {
-            Sender = MailboxAddress.Parse(_mailSettings.Mail),
-            Subject = subject,
+            Sender = new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail),
+            Subject = subject
         };
 
+        message.From.Add(new MailboxAddress(_mailSettings.DisplayName, _mailSettings.Mail));
         message.To.Add(MailboxAddress.Parse(email));
-
-        var builder = new BodyBuilder()
-        {
-            HtmlBody = htmlMessage
-        };
-
-        message.Body = builder.ToMessageBody();
+        message.Body = new BodyBuilder { HtmlBody = htmlMessage }.ToMessageBody();
 
         using var smtp = new SmtpClient();
 
-        _logger.LogInformation("Sending email to {email}", email);
+        _logger.LogInformation("Sending '{Subject}' to {Recipient}", subject, email);
 
-        smtp.Connect(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls);
-        smtp.Authenticate(_mailSettings.Mail, _mailSettings.Password);
-        await smtp.SendAsync(message);
-        smtp.Disconnect(true);
+        await smtp.ConnectAsync(_mailSettings.Host, _mailSettings.Port, SecureSocketOptions.StartTls, cancellationToken);
+        await smtp.AuthenticateAsync(_mailSettings.Mail, _mailSettings.Password, cancellationToken);
+        await smtp.SendAsync(message, cancellationToken);
+        await smtp.DisconnectAsync(quit: true, cancellationToken);
     }
 }

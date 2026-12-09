@@ -1,18 +1,22 @@
-﻿namespace e_commerce.Errors;
+namespace e_commerce.Errors;
 
 public class PaymentErrors
 {
-    public static Error CancelledOrder = 
-        new("Payment.CancelledOrder", "Cannot pay for a cancelled error", StatusCodes.Status400BadRequest);
+    public static Error CancelledOrder =
+        new("Payment.CancelledOrder", "Cannot pay for a cancelled order", StatusCodes.Status400BadRequest);
 
-    public static Error PaidOrder = 
+    public static Error PaidOrder =
         new("Payment.PaidOrder", "This order is already paid", StatusCodes.Status400BadRequest);
 
-    public static Error OngoingPayment = 
+    public static Error OngoingPayment =
         new("Payment.OngoingPayment", "You already have an ongoing payment request", StatusCodes.Status400BadRequest);
 
-    public static Error WebhookFailed = 
+    public static Error WebhookFailed =
         new("Payment.WebhookFailed", "Webhook failed", StatusCodes.Status400BadRequest);
 
-    
+    public static Error MissingSignature =
+        new("Payment.MissingSignature", "The Stripe-Signature header is missing", StatusCodes.Status400BadRequest);
+
+    public static Error InvalidSignature =
+        new("Payment.InvalidSignature", "The webhook signature could not be verified", StatusCodes.Status400BadRequest);
 }

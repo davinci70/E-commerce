@@ -8,30 +8,30 @@ public class ProductController(IProductService productService) : ControllerBase
 {
     private readonly IProductService _productService = productService;
 
-    [HttpGet("{Id}")]
-    //[HasPermission(Permissions.GetProducts)]
+    [HttpGet("{id:int}")]
+    [AllowAnonymous]
     public async Task<IActionResult> Get([FromRoute] int Id, CancellationToken cancellationToken)
     {
         var result = await _productService.GetAsync(Id, cancellationToken);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
-    [HttpGet("ProductType/{ProductTypeId}")]
-    public async Task<IActionResult> GetByProductTypeId([FromRoute] int ProductTypeId, [FromQuery] RequestFilters filters, CancellationToken cancellationToken)
-        => Ok(await _productService.GetByProductTypeIdAsync(ProductTypeId, filters, cancellationToken));
+    [HttpGet("ProductType/{productTypeId:int}")]
+    public async Task<IActionResult> GetByProductTypeId([FromRoute] int productTypeId, [FromQuery] RequestFilters filters, CancellationToken cancellationToken)
+        => Ok(await _productService.GetByProductTypeIdAsync(productTypeId, filters, cancellationToken));
     
     [HttpGet("")]
-    [HasPermission(Permissions.GetProducts)]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll([FromQuery] RequestFilters filters, CancellationToken cancellationToken)
     {
         var result = await _productService.GetAllAsync(filters, cancellationToken);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("")]
@@ -42,7 +42,7 @@ public class ProductController(IProductService productService) : ControllerBase
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new {id = result.Value.Id}, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPut("{Id}")]
@@ -53,7 +53,7 @@ public class ProductController(IProductService productService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpPut("{Id}/toggle-status")]
@@ -64,6 +64,6 @@ public class ProductController(IProductService productService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

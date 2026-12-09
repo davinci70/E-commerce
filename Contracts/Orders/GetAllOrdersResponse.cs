@@ -8,7 +8,7 @@ public record GetAllOrdersResponse(
     string UserPhone,
     DateTime OrderDate,
     decimal TotalPrice,
-    string status,
+    string Status,
     bool IsPaid,
     List<OrderItemResponse> OrderItems,
     OrderAddressResponse ShippingAddress

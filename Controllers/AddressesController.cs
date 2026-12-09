@@ -21,7 +21,7 @@ public class AddressesController(IAddressService addressService) : ControllerBas
     {
         var result = await _addressService.GetAsync(Id, cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : result.ToProplem();
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
     
     [HttpPost("")]
@@ -31,7 +31,7 @@ public class AddressesController(IAddressService addressService) : ControllerBas
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new {id = result.Value.Id}, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpPut("{Id}")]
@@ -41,7 +41,7 @@ public class AddressesController(IAddressService addressService) : ControllerBas
 
         return result.IsSuccess
             ? NoContent()
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpPut("{Id}/toggle-status")]
@@ -51,6 +51,6 @@ public class AddressesController(IAddressService addressService) : ControllerBas
 
         return result.IsSuccess
             ? NoContent()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

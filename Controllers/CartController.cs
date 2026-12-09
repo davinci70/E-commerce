@@ -15,7 +15,7 @@ public class CartController(ICartService cartService) : ControllerBase
 
         return result.IsSuccess 
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("")]
@@ -26,18 +26,18 @@ public class CartController(ICartService cartService) : ControllerBase
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetByCustomerId), new { id = result.Value.Id }, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
-    [HttpDelete("{itemId}")]
+    [HttpDelete("{productId:int}")]
     [HasPermission(Permissions.DeleteCart)]
-    public async Task<IActionResult> DeleteItem([FromRoute] int itemId, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeleteItem([FromRoute] int productId, CancellationToken cancellationToken)
     {
-        var result = await _cartService.RemoveItemAsync(User.GetUserId()!, itemId, cancellationToken);
+        var result = await _cartService.RemoveItemAsync(User.GetUserId()!, productId, cancellationToken);
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpDelete("")]
@@ -48,6 +48,6 @@ public class CartController(ICartService cartService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

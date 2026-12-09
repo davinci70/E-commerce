@@ -1,59 +1,144 @@
-# 🛒 E-Commerce API
+# E-Commerce API
 
-This project simulates a real-world e-commerce backend system with robust architecture, validation, secure authentication, and integration with external services — all while following clean code practices.
+A REST backend for an online store, built with ASP.NET Core 9 and Entity Framework Core: catalog, cart, orders, payments through Stripe, reviews, wishlists, and a permission-based admin area.
 
----
-
-## 🔧 Features
-
-### 🔐 Authentication & Authorization
-- JWT-based Auth with Refresh Tokens
-- Two roles: Admin & Customer
-- Email confirmation, forgot/reset password, account lock/unlock
-- Role-based access control
-- Permission-based access control
-
-### 🛍️ Product Management
-- Admins can create, edit, delete, and toggle product visibility
-- Products grouped by types
-- Cloudinary integration for uploading and managing product images
-
-### 🛒 Cart & Wishlist System
-- Customers can manage cart items and wishlists easily
-- Add/update/delete items
-- View cart content and wishlist by user
-
-### 📦 Orders
-- Customers place orders using their shipping addresses
-- View order history
-- Admin can manage order status
-- 
-### Payments
-- Stripe integration for secure order payment handling
-- Webhook support to simulate Stripe event handling
-
-### 📝 Review System
-- Customers can add/edit/delete reviews
-- Fetch reviews by product or user
-
-### 🏠 Address Management
-- Manage multiple addresses per customer
-- Toggle address active/inactive
-
-### 👤 Admin Capabilities
-- Admins can manage users (lock/unlock, toggle status)
-- Only Admins can manage products and product types
+[![build](https://github.com/davinci70/E-commerce/actions/workflows/ci.yml/badge.svg)](https://github.com/davinci70/E-commerce/actions/workflows/ci.yml)
+![.NET](https://img.shields.io/badge/.NET-9.0-512BD4)
+![license](https://img.shields.io/badge/license-MIT-blue)
 
 ---
 
-## 🛠️ Tech Stack & Tools
-- ASP.NET Core Web API
-- Entity Framework Core
-- SQL Server
-- Mapster – for fast and simple object mapping
-- FluentValidation – for robust input validation
-- Cloudinary – for cloud-based image management
-- Stripe – for payment gateway integration
-- ASP.NET Identity – for user and role management
-- Swagger – for auto-generated interactive API docs
+## What it does
 
+- **Accounts** — registration with email confirmation, login, refresh-token rotation, password reset, lockout after failed attempts.
+- **Authorization** — roles (`Admin`, `Customer`) plus fine-grained permissions (`orders:read`, `products:add`, …) checked by a custom policy provider, so a role can be granted exactly the permissions it needs at runtime.
+- **Catalog** — product types and products with image upload to Cloudinary, discounts, soft delete, search, sorting and pagination. Browsing is anonymous; writes are admin-only.
+- **Cart** — one cart per customer, quantities validated against live stock, totals kept in step with the items it holds.
+- **Orders** — checkout from a saved address, atomic stock reservation, an explicit status lifecycle (`Pending → Processing → Shipped → Delivered`, or `Cancelled` with the stock returned), and order history scoped to the customer who owns it.
+- **Payments** — Stripe PaymentIntents, with a signature-verified and idempotent webhook that marks the order paid.
+- **Reviews and wishlists** — per-product reviews and a wishlist per customer.
+
+## Architecture
+
+```
+HTTP → Controller → Service → ApplicationDbContext (EF Core) → SQL Server
+                        ↘ Result<T> / Error → RFC 7807 problem response
+```
+
+| Layer | Location | Responsibility |
+|---|---|---|
+| Controllers | `Controllers/` | Routing, model binding, mapping results to HTTP |
+| Contracts | `Contracts/` | Request/response records and their FluentValidation validators |
+| Services | `Services/` | Business rules; every method returns `Result` or `Result<T>` |
+| Persistence | `Persistence/` | `ApplicationDbContext`, entity configurations, migrations |
+| Entities | `Entities/` | Domain model with audit columns and soft delete |
+| Authentication | `Authentication/` | JWT issuing and validation, permission policies |
+| Errors | `Errors/` | Typed errors with their HTTP status codes |
+
+**Conventions worth knowing**
+
+- Services never throw for expected failures. They return `Result.Failure(SomeErrors.SomeCase)`, and `ResultExtensions.ToProblem()` turns that into a problem response carrying the right status code. Unexpected exceptions are caught once, logged, and returned as a 500 by `GlobalExceptionHandler`.
+- Every list endpoint takes `RequestFilters` (page number, page size, search, sort column, sort direction). Sort columns are whitelisted per endpoint, so a query string cannot inject a dynamic LINQ expression.
+- Writes are audited: `CreatedById`, `CreatedOn`, `UpdatedById` and `UpdatedOn` are filled by `ApplicationDbContext.SaveChangesAsync`.
+- Stock is reserved with a conditional `UPDATE … WHERE StockQuantity >= quantity`, so two concurrent checkouts cannot both take the last unit.
+
+## Tech stack
+
+| | |
+|---|---|
+| Runtime | .NET 9, ASP.NET Core |
+| Data | EF Core 9, SQL Server, code-first migrations |
+| Identity | ASP.NET Identity + JWT bearer, refresh tokens, permission policies |
+| Validation | FluentValidation (auto-validated on model binding) |
+| Mapping | Mapster projections (queries project straight to DTOs) |
+| Integrations | Stripe (payments), Cloudinary (images), MailKit (email) |
+| Docs | OpenAPI + Swagger UI |
+| Tests | xUnit with EF Core on SQLite in memory |
+
+## Getting started
+
+**Prerequisites:** .NET 9 SDK, SQL Server (LocalDB is enough on Windows), and a Cloudinary account plus a Stripe test account if you want those features.
+
+```bash
+git clone https://github.com/davinci70/E-commerce.git
+cd E-commerce
+```
+
+Secrets are not in the repository. Supply them with user-secrets:
+
+```bash
+dotnet user-secrets set "Jwt:Key" "<random string, at least 32 characters>"
+dotnet user-secrets set "Cloudinary:CloudName" "<cloud name>"
+dotnet user-secrets set "Cloudinary:ApiKey" "<api key>"
+dotnet user-secrets set "Cloudinary:ApiSecret" "<api secret>"
+dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."
+dotnet user-secrets set "Stripe:PublishableKey" "pk_test_..."
+dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..."
+dotnet user-secrets set "MailSettings:Host" "smtp.ethereal.email"
+dotnet user-secrets set "MailSettings:Mail" "<mailbox>"
+dotnet user-secrets set "MailSettings:Password" "<password>"
+dotnet user-secrets set "MailSettings:Port" "587"
+dotnet user-secrets set "ClientBaseUrl" "https://localhost:7167"
+```
+
+Create the database and run:
+
+```bash
+dotnet tool restore
+dotnet ef database update
+dotnet run
+```
+
+Swagger UI: <https://localhost:7167/swagger>
+
+The seed creates the `Admin` and `Customer` roles with their permissions, and an admin account (`admin@ecommerce.com`) whose password hash is fixed in `Abstractions/Consts/DefaultUser.cs`. It is a development account: change the hash (or the password) before this runs anywhere real.
+
+### Configuration reference
+
+| Key | Purpose |
+|---|---|
+| `ConnectionStrings:DefaultConnection` | SQL Server connection string (LocalDB in `appsettings.Development.json`) |
+| `Jwt:Key`, `Jwt:Issuer`, `Jwt:Audience`, `Jwt:ExpiryMinutes` | Access token signing and lifetime |
+| `AllowedOrigins` | Origins allowed by CORS; empty means same-origin only |
+| `ClientBaseUrl` | Base URL used in confirmation and reset links |
+| `Cloudinary:*` | Image storage |
+| `Stripe:*` | Payment keys and the webhook signing secret |
+| `MailSettings:*` | SMTP server used for confirmation and reset emails |
+
+## API overview
+
+| Area | Routes | Access |
+|---|---|---|
+| Auth | `POST /api/auth`, `/refresh`, `/revoke-refresh-token`, `/register`, `/confirm-email`, `/resend-confirmation-email`, `/forget-password`, `/reset-password` | Anonymous, rate limited to 10 requests per minute |
+| Account | `GET /api/account`, `PUT /api/account/info`, `PUT /api/account/change-password` | Signed in |
+| Catalog | `GET /api/product`, `/api/product/{id}`, `/api/product/ProductType/{id}`, `GET /api/producttypes` | Anonymous |
+| Catalog admin | `POST/PUT /api/product`, `POST/PUT/DELETE /api/producttypes` | Admin |
+| Cart | `GET /api/cart/customer-cart`, `POST /api/cart`, `DELETE /api/cart/{productId}`, `DELETE /api/cart` | Customer permission |
+| Orders | `POST /api/order`, `GET /api/order/customer-orders`, `GET /api/order/{id}`, `PUT /api/order/{id}`, `PUT /api/order/{id}/status` | Owner only; `status` may only move along the lifecycle |
+| Orders admin | `GET /api/order`, `POST /api/order/add-by-admin/{userId}`, `PUT /api/order/update-by-admin/{id}/userId/{userId}` | Admin |
+| Payments | `POST /api/payment/{orderId}` | Owner; returns the Stripe client secret |
+| Payments | `POST /api/payment/webhook` | Anonymous, verified by the `Stripe-Signature` header |
+| Reviews | `GET /api/review/{id}`, `GET /api/review/{productId}/product-reviews` | Anonymous |
+| Reviews | `POST/PUT/DELETE /api/review`, `GET /api/review/customer-reviews` | Customer permission |
+| Addresses | `GET /api/addresses/current-user`, `POST /api/addresses`, `PUT /api/addresses/{id}` | Owner |
+| Wishlist | `GET /api/wishlist/customer-wishlist`, `POST /api/wishlist`, `DELETE /api/wishlist/{productId}` | Customer permission |
+| Users, roles | `/api/users`, `/api/roles` | Admin |
+
+## Tests
+
+```bash
+dotnet test
+```
+
+The suite runs against SQLite in memory, so transactions, conditional updates and foreign keys behave as they do in production. It covers stock reservation and discounted pricing, rejection when stock runs out, ordering to another customer's address, order visibility for customers versus admins, illegal status transitions, restocking on cancel, cart totals, the HTTP status of a failed result, and the Cloudinary public id parsing.
+
+## Roadmap
+
+- Integration tests through `WebApplicationFactory` against a real SQL Server container.
+- `docker compose up` for the API and the database.
+- Product search with full-text indexing instead of `LIKE`.
+- Refresh tokens bound to a device, with reuse detection.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

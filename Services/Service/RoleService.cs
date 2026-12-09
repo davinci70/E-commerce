@@ -3,7 +3,7 @@
 public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDbContext Context) : IRoleService
 {
     private readonly RoleManager<ApplicationRole> _roleManager = roleManager;
-    private readonly ApplicationDbContext _Context = Context;
+    private readonly ApplicationDbContext _context = Context;
 
     public async Task<IEnumerable<RoleDetailsResponse>> GetAllAsync(bool includeDisabled = false, CancellationToken cancellationToken = default)
     {
@@ -31,7 +31,7 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
     }
     
     public async Task<IEnumerable<PermissionResponse>> GetAllPermissionsAsync(CancellationToken cancellationToken = default) =>
-        await _Context.RoleClaims
+        await _context.RoleClaims
         .Select(x => new { x.ClaimValue })
         .Distinct()
         .ProjectToType<PermissionResponse>()
@@ -54,7 +54,7 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
         var IsRoleExists = await _roleManager.RoleExistsAsync(request.Name);
 
         if (IsRoleExists)
-            return Result.Failure<RoleDetailsResponse>(RoleErrors.DublicatedRole);
+            return Result.Failure<RoleDetailsResponse>(RoleErrors.DuplicatedRole);
 
         var allowedPermissions = Permissions.GetAllPermissions();
 
@@ -79,8 +79,8 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
                     RoleId = role.Id,
                 });
 
-            await _Context.AddRangeAsync(permissions);
-            await _Context.SaveChangesAsync();
+            await _context.AddRangeAsync(permissions);
+            await _context.SaveChangesAsync();
 
             var response = new RoleDetailsResponse(role.Id, role.Name, role.IsDeleted, request.Permissions);
 
@@ -100,7 +100,7 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
         var IsRoleExists = await _roleManager.Roles.AnyAsync(x => x.Name == request.Name && x.Id != id);
 
         if (IsRoleExists)
-            return Result.Failure<RoleDetailsResponse>(RoleErrors.DublicatedRole);
+            return Result.Failure<RoleDetailsResponse>(RoleErrors.DuplicatedRole);
 
         var allowedPermissions = Permissions.GetAllPermissions();
 
@@ -113,7 +113,7 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
 
         if (result.Succeeded)
         {
-            var currentPermissions = await _Context.RoleClaims
+            var currentPermissions = await _context.RoleClaims
                 .Where(x => x.RoleId == id && x.ClaimType == Permissions.Type)
                 .Select(x => x.ClaimValue)
                 .ToListAsync();
@@ -128,12 +128,12 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
 
             var removedPermissions = currentPermissions.Except(request.Permissions);
 
-            await _Context.RoleClaims
+            await _context.RoleClaims
                 .Where(x => x.RoleId == id && removedPermissions.Contains(x.ClaimValue))
                 .ExecuteDeleteAsync();
 
-            await _Context.AddRangeAsync(newPermissions);
-            await _Context.SaveChangesAsync();
+            await _context.AddRangeAsync(newPermissions);
+            await _context.SaveChangesAsync();
 
             return Result.Success();
         }
@@ -150,7 +150,7 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
 
         role.IsDeleted = !role.IsDeleted;
 
-        await _Context.SaveChangesAsync();
+        await _context.SaveChangesAsync();
 
         return Result.Success();
     }

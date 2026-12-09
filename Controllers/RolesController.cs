@@ -25,7 +25,7 @@ public class RolesController(IRoleService roleService) : ControllerBase
     {
         var result = await _roleService.GetAsync(id);
 
-        return result.IsSuccess ? Ok(result.Value) : result.ToProplem();
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
 
     [HttpPost("")]
@@ -33,7 +33,7 @@ public class RolesController(IRoleService roleService) : ControllerBase
     {
         var result = await _roleService.AddAsync(request);
 
-        return result.IsSuccess ? CreatedAtAction(nameof(Get), new { result.Value.Id }, result.Value) : result.ToProplem();
+        return result.IsSuccess ? CreatedAtAction(nameof(Get), new { result.Value.Id }, result.Value) : result.ToProblem();
     }
 
     [HttpPut("{Id}")]
@@ -41,7 +41,7 @@ public class RolesController(IRoleService roleService) : ControllerBase
     {
         var result = await _roleService.UpdateAsync(Id, request);
 
-        return result.IsSuccess ? NoContent() : result.ToProplem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
     [HttpPut("{Id}/toggle-status")]
@@ -49,6 +49,6 @@ public class RolesController(IRoleService roleService) : ControllerBase
     {
         var result = await _roleService.ToggleStatusAsync(Id);
 
-        return result.IsSuccess ? NoContent() : result.ToProplem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 }

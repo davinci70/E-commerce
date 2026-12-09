@@ -1,7 +1,10 @@
-﻿namespace e_commerce.Controllers;
+﻿using Microsoft.AspNetCore.RateLimiting;
+
+namespace e_commerce.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[EnableRateLimiting(RateLimitPolicies.Authentication)]
 public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOptions) : ControllerBase
 {
     private readonly IAuthService _authService = authService;
@@ -10,11 +13,11 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
     [HttpPost("")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
-        var authResult = await _authService.getTokenAsync(request.email, request.password, cancellationToken);
+        var authResult = await _authService.getTokenAsync(request.Email, request.Password, cancellationToken);
 
         return authResult.IsSuccess
             ? Ok(authResult.Value)
-            : authResult.ToProplem();
+            : authResult.ToProblem();
     }
 
     [HttpPost("refresh")]
@@ -24,7 +27,7 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
 
         return authResult.IsSuccess
             ? Ok(authResult.Value)
-            : authResult.ToProplem();
+            : authResult.ToProblem();
     }
 
     [HttpPost("revoke-refresh-token")]
@@ -34,7 +37,7 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
 
         return result.IsSuccess
             ? Ok()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("register")]
@@ -44,7 +47,7 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
 
         return result.IsSuccess
             ? Ok()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("confirm-email")]
@@ -54,7 +57,7 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
 
         return result.IsSuccess
             ? Ok()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("resend-confirmation-email")]
@@ -64,7 +67,7 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
 
         return result.IsSuccess
             ? Ok()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("forget-password")]
@@ -74,7 +77,7 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
 
         return result.IsSuccess
             ? Ok()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("reset-password")]
@@ -84,6 +87,6 @@ public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOp
 
         return result.IsSuccess
             ? Ok()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

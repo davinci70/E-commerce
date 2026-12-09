@@ -1,9 +1,11 @@
-﻿using MapsterMapper;
+using MapsterMapper;
 using System.Reflection;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using e_commerce.Middleware;
+using Microsoft.AspNetCore.RateLimiting;
 
 
 namespace e_commerce;
@@ -15,19 +17,40 @@ public static class DependencyInjection
     {
         services.AddControllers();
 
+        services.AddExceptionHandler<GlobalExceptionHandler>();
+        services.AddProblemDetails();
+
         // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
         services.AddOpenApi();
 
-        //var allowedOrigins = configuration.GetSection("AllowedOrigins").Get<string[]>();
+        var allowedOrigins = configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
 
         services.AddCors(options =>
-            options.AddPolicy("MyPolicy", builder =>
+            options.AddPolicy("DefaultPolicy", builder =>
+            {
+                // With no origins configured the API answers same-origin requests only.
+                // It never falls back to AllowAnyOrigin.
+                if (allowedOrigins.Length == 0)
+                    return;
+
                 builder
-                    .AllowAnyOrigin()
-                    .AllowAnyMethod()
+                    .WithOrigins(allowedOrigins)
                     .AllowAnyHeader()
-            )
+                    .AllowAnyMethod();
+            })
         );
+
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            options.AddFixedWindowLimiter(RateLimitPolicies.Authentication, limiter =>
+            {
+                limiter.PermitLimit = 10;
+                limiter.Window = TimeSpan.FromMinutes(1);
+                limiter.QueueLimit = 0;
+            });
+        });
 
         services.AddAuthConfig(configuration);
 
