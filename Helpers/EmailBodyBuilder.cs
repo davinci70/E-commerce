@@ -1,16 +1,22 @@
-﻿namespace e_commerce.Helpers;
+namespace e_commerce.Helpers;
 
-public class EmailBodyBuilder
+public static class EmailBodyBuilder
 {
+    /// <summary>
+    /// Reads a template from the Templates folder next to the compiled application,
+    /// so it works the same when the API runs from bin/ or from a publish folder.
+    /// </summary>
     public static string GenerateEmailBody(string template, Dictionary<string, string> templateModel)
     {
-        var templatePath = $"{Directory.GetCurrentDirectory()}/Templates/{template}.html";
-        var streamReader = new StreamReader(templatePath);
-        var body = streamReader.ReadToEnd();
-        streamReader.Close();
+        var templatePath = Path.Combine(AppContext.BaseDirectory, "Templates", $"{template}.html");
 
-        foreach (var item in templateModel)
-            body = body.Replace(item.Key, item.Value);
+        if (!File.Exists(templatePath))
+            throw new FileNotFoundException($"Email template '{template}' was not found at {templatePath}.");
+
+        var body = File.ReadAllText(templatePath);
+
+        foreach (var (key, value) in templateModel)
+            body = body.Replace(key, value);
 
         return body;
     }

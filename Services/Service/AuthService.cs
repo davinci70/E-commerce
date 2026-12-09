@@ -12,6 +12,7 @@ public class AuthService(
     IJwtProvider jwtProvider,
     IEmailService emailService,
     IHttpContextAccessor httpContextAccessor,
+    IConfiguration configuration,
     ILogger<AuthService> logger) : IAuthService
 {
     private readonly UserManager<ApplicationUser> _userManager = userManager;
@@ -20,6 +21,7 @@ public class AuthService(
     private readonly IJwtProvider _jwtProvider = jwtProvider;
     private readonly IEmailService _emailService = emailService;
     private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
+    private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<AuthService> _logger = logger;
     private readonly int _refreshTokenExpiryDays = 14;
 
@@ -156,9 +158,7 @@ public class AuthService(
             var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
             code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
 
-            _logger.LogInformation("Confirmatin code: {code}", code);
-
-            await SendEmailConfirmation(user, code);
+            await SendEmailConfirmationAsync(user, code);
 
             return Result.Success();
         }
@@ -213,9 +213,7 @@ public class AuthService(
         var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
         code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
 
-        _logger.LogInformation("Confirmatin code: {code}", code);
-
-        await SendEmailConfirmation(user, code);
+        await SendEmailConfirmationAsync(user, code);
 
         return Result.Success();
     }
@@ -231,9 +229,7 @@ public class AuthService(
         var code = await _userManager.GeneratePasswordResetTokenAsync(user);
         code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
 
-        _logger.LogInformation("Reset code: {code}", code);
-
-        await SendPasswordResetEmail(user, code);
+        await SendPasswordResetEmailAsync(user, code);
 
         return Result.Success();
     }
@@ -269,38 +265,65 @@ public class AuthService(
     {
         return Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
     }
-    private async Task SendEmailConfirmation(ApplicationUser user, string code)
+    /// <summary>
+    /// Builds the link the customer clicks. ClientBaseUrl comes from configuration so
+    /// the link points at the real front end rather than at the API host.
+    /// </summary>
+    private string BuildActionUrl(string relativePath)
     {
-        var origin = _httpContextAccessor.HttpContext?.Request.Headers.Origin;
+        var baseUrl = _configuration["ClientBaseUrl"];
+
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            baseUrl = _httpContextAccessor.HttpContext?.Request.Headers.Origin.ToString();
+
+        return $"{baseUrl?.TrimEnd('/')}{relativePath}";
+    }
+
+    private async Task SendEmailConfirmationAsync(ApplicationUser user, string code)
+    {
+        var actionUrl = BuildActionUrl($"/auth/emailConfirmation?userId={user.Id}&code={Uri.EscapeDataString(code)}");
 
         var emailBody = EmailBodyBuilder.GenerateEmailBody("EmailConfirmation",
             templateModel: new Dictionary<string, string>
             {
-                {"{{name}}", user.FirstName},
-                    {"{{action_url}}", $"{origin}/auth/emailConfirmation?UserId={user.Id}&Code={code}"}
+                { "{{name}}", user.FirstName },
+                { "{{action_url}}", actionUrl }
             }
         );
 
-        //BackgroundJob.Enqueue(() => _emailService.SendEmailAsync(user.Email!, "Survey Basket: Email Confirmation", emailBody));
-
-        await Task.CompletedTask;
+        await TrySendAsync(user, "Confirm your email address", emailBody);
     }
 
-    private async Task SendPasswordResetEmail(ApplicationUser user, string code)
+    private async Task SendPasswordResetEmailAsync(ApplicationUser user, string code)
     {
-        var origin = _httpContextAccessor.HttpContext?.Request.Headers.Origin;
+        var actionUrl = BuildActionUrl($"/auth/forgetPassword?email={Uri.EscapeDataString(user.Email!)}&code={Uri.EscapeDataString(code)}");
 
         var emailBody = EmailBodyBuilder.GenerateEmailBody("ForgetPassword",
             templateModel: new Dictionary<string, string>
             {
-                {"{{name}}", user.FirstName},
-                    {"{{action_url}}", $"{origin}/auth/forgetPassword?email={user.Email}&Code={code}"}
+                { "{{name}}", user.FirstName },
+                { "{{action_url}}", actionUrl }
             }
         );
 
-        //BackgroundJob.Enqueue(() => _emailService.SendEmailAsync(user.Email!, "Survey Basket: Change Password", emailBody));
+        await TrySendAsync(user, "Reset your password", emailBody);
+    }
 
-        await Task.CompletedTask;
+    /// <summary>
+    /// A mail outage must not fail registration, and the confirmation code is never
+    /// written to the log: it is a credential that grants control of the account.
+    /// </summary>
+    private async Task TrySendAsync(ApplicationUser user, string subject, string body)
+    {
+        try
+        {
+            await _emailService.SendEmailAsync(user.Email!, subject, body);
+            _logger.LogInformation("Sent '{Subject}' to user {UserId}", subject, user.Id);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Could not send '{Subject}' to user {UserId}", subject, user.Id);
+        }
     }
 
     private async Task<(IEnumerable<string> roles, IEnumerable<string> permissions)> GetUserRolesAndPermissions(ApplicationUser user, CancellationToken cancellationToken)
