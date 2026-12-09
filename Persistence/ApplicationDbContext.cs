@@ -25,6 +25,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
+        // SQL Server keeps its GETDATE() default; other providers (the test project
+        // runs on SQLite) get the portable equivalent so the model can be created.
+        modelBuilder.Entity<ApplicationUser>()
+            .Property(user => user.CreatedOn)
+            .HasDefaultValueSql(Database.IsSqlServer() ? "GETDATE()" : "CURRENT_TIMESTAMP");
+
         base.OnModelCreating(modelBuilder);
     }
 
@@ -34,34 +40,30 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         foreach (var entityEntry in entries)
         {
-            var currentUserId = _httpContextAccessor.HttpContext?.User.GetUserId()!;
+            var currentUserId = _httpContextAccessor.HttpContext?.User.GetUserId();
 
             if (entityEntry.State == EntityState.Added)
             {
-                //if (entityEntry.Properties.Any(p => p.Metadata.Name == nameof(AuditableEntity.CreatedById)))
-                //    entityEntry.Property(x => x.CreatedById).CurrentValue = currentUserId;
-
                 var createdByProperty = entityEntry.Property(x => x.CreatedById);
-                if (string.IsNullOrEmpty((string?)createdByProperty.CurrentValue))
+
+                // Only stamp the user when there is one. Background work and seeding
+                // run without a request, and writing null there broke the column.
+                if (string.IsNullOrEmpty((string?)createdByProperty.CurrentValue) &&
+                    !string.IsNullOrEmpty(currentUserId))
                 {
                     createdByProperty.CurrentValue = currentUserId;
                 }
             }
             else if (entityEntry.State == EntityState.Modified)
             {
-                if (entityEntry.Properties.Any(p => p.Metadata.Name == nameof(AuditableEntity.UpdatedById)))
+                if (!string.IsNullOrEmpty(currentUserId) &&
+                    entityEntry.Properties.Any(p => p.Metadata.Name == nameof(AuditableEntity.UpdatedById)))
+                {
                     entityEntry.Property(x => x.UpdatedById).CurrentValue = currentUserId;
+                }
 
                 if (entityEntry.Properties.Any(p => p.Metadata.Name == nameof(AuditableEntity.UpdatedOn)))
                     entityEntry.Property(x => x.UpdatedOn).CurrentValue = DateTime.UtcNow;
-
-                //var updatedByProp = entityEntry.Property(x => x.UpdatedById);
-                //if (string.IsNullOrEmpty((string?)updatedByProp.CurrentValue))
-                //    updatedByProp.CurrentValue = currentUserId;
-
-                //var updatedOnProp = entityEntry.Property(x => x.UpdatedOn);
-                //if (updatedOnProp.CurrentValue == null)
-                //    updatedOnProp.CurrentValue = DateTime.UtcNow;
             }
         }
 
