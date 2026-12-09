@@ -29,11 +29,11 @@ public class CartController(ICartService cartService) : ControllerBase
             : result.ToProblem();
     }
 
-    [HttpDelete("{itemId}")]
+    [HttpDelete("{productId:int}")]
     [HasPermission(Permissions.DeleteCart)]
-    public async Task<IActionResult> DeleteItem([FromRoute] int itemId, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeleteItem([FromRoute] int productId, CancellationToken cancellationToken)
     {
-        var result = await _cartService.RemoveItemAsync(User.GetUserId()!, itemId, cancellationToken);
+        var result = await _cartService.RemoveItemAsync(User.GetUserId()!, productId, cancellationToken);
 
         return result.IsSuccess
             ? NoContent() 
