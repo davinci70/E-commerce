@@ -16,7 +16,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("")]
@@ -27,7 +27,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetUserWishlist), new {id = result.Value.Id}, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpDelete("{ItemId}")]
@@ -38,7 +38,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
 
         return result.IsSuccess
             ? NoContent()
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpDelete("")]
@@ -49,6 +49,6 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
 
         return result.IsSuccess
             ? NoContent()
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

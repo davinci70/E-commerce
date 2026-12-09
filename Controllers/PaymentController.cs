@@ -15,7 +15,7 @@ public class PaymentController(IPaymentService paymentService) : ControllerBase
 
         return result.IsSuccess
             ? Ok(result)
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpPost("webhook")]
@@ -26,6 +26,6 @@ public class PaymentController(IPaymentService paymentService) : ControllerBase
 
         return result.IsSuccess
             ? Ok(result)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

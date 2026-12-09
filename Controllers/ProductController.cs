@@ -16,7 +16,7 @@ public class ProductController(IProductService productService) : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpGet("ProductType/{ProductTypeId}")]
@@ -31,7 +31,7 @@ public class ProductController(IProductService productService) : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPost("")]
@@ -42,7 +42,7 @@ public class ProductController(IProductService productService) : ControllerBase
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new {id = result.Value.Id}, result.Value)
-            : result.ToProplem();
+            : result.ToProblem();
     }
 
     [HttpPut("{Id}")]
@@ -53,7 +53,7 @@ public class ProductController(IProductService productService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
     
     [HttpPut("{Id}/toggle-status")]
@@ -64,6 +64,6 @@ public class ProductController(IProductService productService) : ControllerBase
 
         return result.IsSuccess
             ? NoContent() 
-            : result.ToProplem();
+            : result.ToProblem();
     }
 }

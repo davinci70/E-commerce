@@ -29,6 +29,6 @@ public class AccountController(IUserService userService) : ControllerBase
     {
         var result = await _userService.ChangePasswordAsync(User.GetUserId()!, request);
 
-        return result.IsSuccess ? NoContent() : result.ToProplem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 }

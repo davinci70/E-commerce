@@ -18,7 +18,7 @@ public class UsersController(IUserService userService) : ControllerBase
     {
         var result = await _userService.GetAsync(id);
 
-        return result.IsSuccess ? Ok(result.Value) : result.ToProplem();
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
 
     [HttpPost("")]
@@ -26,7 +26,7 @@ public class UsersController(IUserService userService) : ControllerBase
     {
         var result = await _userService.AddAsync(request, cancellationToken);
 
-        return result.IsSuccess ? CreatedAtAction(nameof(Get), new { result.Value.Id }, result.Value) : result.ToProplem();
+        return result.IsSuccess ? CreatedAtAction(nameof(Get), new { result.Value.Id }, result.Value) : result.ToProblem();
     }
 
     [HttpPut("{id}")]
@@ -34,7 +34,7 @@ public class UsersController(IUserService userService) : ControllerBase
     {
         var result = await _userService.UpdateAsync(id, request, cancellationToken);
 
-        return result.IsSuccess ? NoContent() : result.ToProplem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
     [HttpPut("{id}/toggle-status")]
@@ -42,7 +42,7 @@ public class UsersController(IUserService userService) : ControllerBase
     {
         var result = await _userService.ToggleStatusAsync(id);
 
-        return result.IsSuccess ? NoContent() : result.ToProplem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
     [HttpPut("{id}/unlock")]
@@ -50,6 +50,6 @@ public class UsersController(IUserService userService) : ControllerBase
     {
         var result = await _userService.Unlock(id);
 
-        return result.IsSuccess ? NoContent() : result.ToProplem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 }
