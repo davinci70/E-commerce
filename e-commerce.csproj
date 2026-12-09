@@ -31,8 +31,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Contracts\Authentication\" />
-    <Folder Include="Authentication\" />
+    <Content Include="Templates\*.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="e-commerce.Tests" />
   </ItemGroup>
 
 </Project>
