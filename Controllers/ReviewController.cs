@@ -1,6 +1,5 @@
-﻿using e_commerce.Contracts.Reviews;
-
 namespace e_commerce.Controllers;
+
 [Route("api/[controller]")]
 [ApiController]
 public class ReviewController(IReviewService reviewService) : ControllerBase
@@ -9,13 +8,11 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
 
     [HttpGet("{id:int}")]
     [AllowAnonymous]
-    public async Task<IActionResult> Get([FromRoute] int Id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Get([FromRoute] int id, CancellationToken cancellationToken)
     {
-        var result = await _reviewService.GetAsync(Id, cancellationToken);
+        var result = await _reviewService.GetAsync(id, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : result.ToProblem();
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
 
     [HttpPost("")]
@@ -25,51 +22,52 @@ public class ReviewController(IReviewService reviewService) : ControllerBase
         var result = await _reviewService.AddAsync(User.GetUserId()!, request, cancellationToken);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(Get), new {id = result.Value.Id}, result.Value)
+            ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value)
             : result.ToProblem();
     }
 
-    [HttpPut("{Id}")]
+    [HttpPut("{id:int}")]
     [HasPermission(Permissions.UpdateReviews)]
-    public async Task<IActionResult> Update([FromRoute] int Id, [FromBody] UpdateReviewRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateReviewRequest request, CancellationToken cancellationToken)
     {
-        var result = await _reviewService.UpdateAsync(Id, User.GetUserId()!, request, cancellationToken);
+        var result = await _reviewService.UpdateAsync(id, User.GetUserId()!, request, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent() 
-            : result.ToProblem();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
-    
-    [HttpDelete("{Id}")]
-    [HasPermission(Permissions.DeleteReviews)]
-    public async Task<IActionResult> Delete([FromRoute] int Id, CancellationToken cancellationToken)
-    {
-        var result = await _reviewService.DeleteAsync(Id, User.GetUserId()!, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent() 
-            : result.ToProblem();
+    [HttpDelete("{id:int}")]
+    [HasPermission(Permissions.DeleteReviews)]
+    public async Task<IActionResult> Delete([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        var result = await _reviewService.DeleteAsync(id, User.GetUserId()!, cancellationToken);
+
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
     [HttpGet("customer-reviews")]
     [HasPermission(Permissions.GetReviews)]
-    public async Task<IActionResult> GetUserReviews(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetUserReviews([FromQuery] RequestFilters filters, CancellationToken cancellationToken)
     {
-        var result = await _reviewService.GetUserReviewsAsync(User.GetUserId()!, cancellationToken);
+        var result = await _reviewService.GetUserReviewsAsync(User.GetUserId()!, filters, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : result.ToProblem();
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
-    
+
     [HttpGet("{productId:int}/product-reviews")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetProductReviews(int productId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetProductReviews([FromRoute] int productId, [FromQuery] RequestFilters filters, CancellationToken cancellationToken)
     {
-        var result = await _reviewService.GetProductReviewsAsync(productId, cancellationToken);
+        var result = await _reviewService.GetProductReviewsAsync(productId, filters, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : result.ToProblem();
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
+    }
+
+    [HttpGet("{productId:int}/rating")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetProductRating([FromRoute] int productId, CancellationToken cancellationToken)
+    {
+        var result = await _reviewService.GetProductRatingAsync(productId, cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
 }
