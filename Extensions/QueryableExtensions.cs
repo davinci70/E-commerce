@@ -1,6 +1,6 @@
 using System.Linq.Dynamic.Core;
 
-namespace e_commerce.Extentions;
+namespace e_commerce.Extensions;
 
 public static class QueryableExtensions
 {

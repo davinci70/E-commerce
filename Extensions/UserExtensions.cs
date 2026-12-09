@@ -1,8 +1,8 @@
 ﻿using System.Security.Claims;
 
-namespace e_commerce.Extentions;
+namespace e_commerce.Extensions;
 
-public static class UserExtentions
+public static class UserExtensions
 {
     public static string? GetUserId(this ClaimsPrincipal user) =>
        user.FindFirstValue(ClaimTypes.NameIdentifier);

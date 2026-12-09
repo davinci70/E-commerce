@@ -10,7 +10,7 @@ global using Microsoft.Extensions.Options;
 global using Microsoft.AspNetCore.Identity;
 global using Microsoft.AspNetCore.Authorization;
 global using FluentValidation;
-global using e_commerce.Extentions;
+global using e_commerce.Extensions;
 global using e_commerce.Helpers;
 global using e_commerce.Settings;
 global using e_commerce.Abstractions;
