@@ -142,12 +142,12 @@ public class AuthService(
         var IsEmailExists = await _userManager.Users.AnyAsync(x => x.Email == request.Email, cancellationToken);
 
         if (IsEmailExists)
-            return Result.Failure(UserErrors.DublicatedEmail);
+            return Result.Failure(UserErrors.DuplicatedEmail);
 
         var IsPhoneNumberExists = await _userManager.Users.AnyAsync(x => x.PhoneNumber == request.PhoneNumber, cancellationToken);
 
         if (IsPhoneNumberExists)
-            return Result.Failure<UserResponse>(UserErrors.DublicatedPhoneNumber);
+            return Result.Failure<UserResponse>(UserErrors.DuplicatedPhoneNumber);
 
         var user = request.Adapt<ApplicationUser>();
 

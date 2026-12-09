@@ -54,7 +54,7 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
         var IsRoleExists = await _roleManager.RoleExistsAsync(request.Name);
 
         if (IsRoleExists)
-            return Result.Failure<RoleDetailsResponse>(RoleErrors.DublicatedRole);
+            return Result.Failure<RoleDetailsResponse>(RoleErrors.DuplicatedRole);
 
         var allowedPermissions = Permissions.GetAllPermissions();
 
@@ -100,7 +100,7 @@ public class RoleService(RoleManager<ApplicationRole> roleManager, ApplicationDb
         var IsRoleExists = await _roleManager.Roles.AnyAsync(x => x.Name == request.Name && x.Id != id);
 
         if (IsRoleExists)
-            return Result.Failure<RoleDetailsResponse>(RoleErrors.DublicatedRole);
+            return Result.Failure<RoleDetailsResponse>(RoleErrors.DuplicatedRole);
 
         var allowedPermissions = Permissions.GetAllPermissions();
 
