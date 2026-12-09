@@ -21,7 +21,9 @@ else
 
 app.UseHttpsRedirection();
 
-app.UseCors("MyPolicy");
+app.UseCors("DefaultPolicy");
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

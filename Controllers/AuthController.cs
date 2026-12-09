@@ -1,7 +1,10 @@
-﻿namespace e_commerce.Controllers;
+﻿using Microsoft.AspNetCore.RateLimiting;
+
+namespace e_commerce.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[EnableRateLimiting(RateLimitPolicies.Authentication)]
 public class AuthController(IAuthService authService, IOptions<JwtOptions> jwtOptions) : ControllerBase
 {
     private readonly IAuthService _authService = authService;
