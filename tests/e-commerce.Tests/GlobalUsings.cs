@@ -1,0 +1,16 @@
+global using e_commerce;
+global using e_commerce.Abstractions;
+global using e_commerce.Abstractions.Consts;
+global using e_commerce.Contracts.Carts;
+global using e_commerce.Contracts.Orders;
+global using e_commerce.Entities;
+global using e_commerce.Errors;
+global using e_commerce.Mapping;
+global using e_commerce.Persistence;
+global using e_commerce.Services.Service;
+global using e_commerce.Tests.Infrastructure;
+global using Mapster;
+global using Microsoft.AspNetCore.Http;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.Extensions.Logging.Abstractions;
+global using Xunit;
