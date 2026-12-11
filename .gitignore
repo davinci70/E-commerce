@@ -34,3 +34,7 @@ Thumbs.db
 appsettings.Local.json
 .env
 *.pfx
+
+# Visual Studio publish profiles: they carry the server name, the deploy user and
+# an encrypted password. They belong on the machine that deploys, not in the repo.
+Properties/PublishProfiles/
