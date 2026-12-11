@@ -15,3 +15,7 @@ global using Microsoft.AspNetCore.Http;
 global using Microsoft.EntityFrameworkCore;
 global using Microsoft.Extensions.Logging.Abstractions;
 global using Xunit;
+global using e_commerce.Authentication;
+global using e_commerce.Contracts.Payments;
+global using e_commerce.Extensions;
+global using e_commerce.Services.IService;

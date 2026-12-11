@@ -2,8 +2,8 @@ namespace e_commerce.Tests;
 
 public class OrderServiceTests
 {
-    private static OrderService CreateService(ApplicationDbContext context) =>
-        new(context, NullLogger<OrderService>.Instance);
+    private static OrderService CreateService(ApplicationDbContext context, FakePaymentService? paymentService = null) =>
+        new(context, paymentService ?? new FakePaymentService(), NullLogger<OrderService>.Instance);
 
     [Fact]
     public async Task Placing_an_order_reserves_stock_and_charges_the_discounted_price()
@@ -118,5 +118,157 @@ public class OrderServiceTests
 
         var product = await context.Products.AsNoTracking().SingleAsync(p => p.Id == catalog.ProductId);
         Assert.Equal(5, product.StockQuantity);
+    }
+
+    [Fact]
+    public async Task Placing_an_order_empties_the_cart_it_came_from()
+    {
+        using var db = new SqliteTestDb();
+        await using var seedContext = db.CreateContext();
+        var catalog = await TestData.SeedAsync(seedContext);
+
+        await using var context = db.CreateContext(catalog.UserId);
+
+        await new CartService(context).AddAsync(catalog.UserId, new CartRequest(catalog.ProductId, 1));
+        Assert.True(await context.CartItems.AnyAsync());
+
+        var result = await CreateService(context).AddAsync(
+            catalog.UserId,
+            new OrderRequest(catalog.AddressId, [new OrderItemRequest(catalog.ProductId, 1)]));
+
+        Assert.True(result.IsSuccess, result.Error.Description);
+        Assert.False(await context.CartItems.AnyAsync());
+        Assert.False(await context.Carts.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Cancelling_a_paid_order_gives_the_money_back()
+    {
+        using var db = new SqliteTestDb();
+        await using var context = db.CreateContext();
+        var catalog = await TestData.SeedAsync(context, stock: 5);
+        var payments = new FakePaymentService();
+        var service = CreateService(context, payments);
+
+        var created = await service.AddAsync(
+            catalog.UserId,
+            new OrderRequest(catalog.AddressId, [new OrderItemRequest(catalog.ProductId, 2)]));
+
+        context.Payments.Add(new Payment
+        {
+            OrderId = created.Value.Id,
+            Amount = created.Value.TotalPrice,
+            Provider = "Stripe",
+            IsPaid = true
+        });
+
+        await context.SaveChangesAsync();
+
+        var result = await service.UpdateStatusAsync(
+            created.Value.Id, catalog.UserId, isAdmin: false, OrderStatus.enOrderStatus.Cancelled);
+
+        Assert.True(result.IsSuccess, result.Error.Description);
+        Assert.Equal([created.Value.Id], payments.RefundedOrders);
+
+        var product = await context.Products.AsNoTracking().SingleAsync(p => p.Id == catalog.ProductId);
+        Assert.Equal(5, product.StockQuantity);
+    }
+
+    [Fact]
+    public async Task A_refund_that_fails_leaves_the_order_and_the_stock_as_they_were()
+    {
+        using var db = new SqliteTestDb();
+        await using var context = db.CreateContext();
+        var catalog = await TestData.SeedAsync(context, stock: 5);
+        var service = CreateService(context, new FakePaymentService { RefundSucceeds = false });
+
+        var created = await service.AddAsync(
+            catalog.UserId,
+            new OrderRequest(catalog.AddressId, [new OrderItemRequest(catalog.ProductId, 2)]));
+
+        context.Payments.Add(new Payment
+        {
+            OrderId = created.Value.Id,
+            Amount = created.Value.TotalPrice,
+            Provider = "Stripe",
+            IsPaid = true
+        });
+
+        await context.SaveChangesAsync();
+
+        var result = await service.UpdateStatusAsync(
+            created.Value.Id, catalog.UserId, isAdmin: false, OrderStatus.enOrderStatus.Cancelled);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PaymentErrors.RefundFailed.Code, result.Error.Code);
+
+        var order = await context.Orders.AsNoTracking().SingleAsync();
+        Assert.Equal(OrderStatus.enOrderStatus.Pending, order.Status);
+
+        var product = await context.Products.AsNoTracking().SingleAsync(p => p.Id == catalog.ProductId);
+        Assert.Equal(3, product.StockQuantity);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_same_order_twice_releases_the_stock_only_once()
+    {
+        using var db = new SqliteTestDb();
+        await using var context = db.CreateContext();
+        var catalog = await TestData.SeedAsync(context, stock: 5);
+        var service = CreateService(context);
+
+        var created = await service.AddAsync(
+            catalog.UserId,
+            new OrderRequest(catalog.AddressId, [new OrderItemRequest(catalog.ProductId, 2)]));
+
+        var first = await service.UpdateStatusAsync(
+            created.Value.Id, catalog.UserId, isAdmin: false, OrderStatus.enOrderStatus.Cancelled);
+
+        var second = await service.UpdateStatusAsync(
+            created.Value.Id, catalog.UserId, isAdmin: false, OrderStatus.enOrderStatus.Cancelled);
+
+        Assert.True(first.IsSuccess, first.Error.Description);
+
+        // Whichever way the repeat reports, the stock must have moved once.
+        Assert.Equal(5, (await context.Products.AsNoTracking().SingleAsync(p => p.Id == catalog.ProductId)).StockQuantity);
+        _ = second;
+
+        var product = await context.Products.AsNoTracking().SingleAsync(p => p.Id == catalog.ProductId);
+        Assert.Equal(5, product.StockQuantity);
+    }
+
+    [Fact]
+    public async Task A_paid_order_cannot_be_edited()
+    {
+        using var db = new SqliteTestDb();
+        await using var context = db.CreateContext();
+        var catalog = await TestData.SeedAsync(context, stock: 5);
+        var service = CreateService(context);
+
+        var created = await service.AddAsync(
+            catalog.UserId,
+            new OrderRequest(catalog.AddressId, [new OrderItemRequest(catalog.ProductId, 1)]));
+
+        context.Payments.Add(new Payment
+        {
+            OrderId = created.Value.Id,
+            Amount = created.Value.TotalPrice,
+            Provider = "Stripe",
+            IsPaid = true
+        });
+
+        await context.SaveChangesAsync();
+
+        var result = await service.UpdateAsync(
+            created.Value.Id,
+            catalog.UserId,
+            isAdmin: false,
+            new OrderRequest(catalog.AddressId, [new OrderItemRequest(catalog.ProductId, 3)]));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(OrderErrors.PaidOrderCannotBeModified.Code, result.Error.Code);
+
+        var product = await context.Products.AsNoTracking().SingleAsync(p => p.Id == catalog.ProductId);
+        Assert.Equal(4, product.StockQuantity);
     }
 }
