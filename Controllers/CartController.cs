@@ -25,7 +25,7 @@ public class CartController(ICartService cartService) : ControllerBase
         var result = await _cartService.AddAsync(User.GetUserId()!, request, cancellationToken);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetByCustomerId), new { id = result.Value.Id }, result.Value)
+            ? CreatedAtAction(nameof(GetByCustomerId), null, result.Value)
             : result.ToProblem();
     }
 

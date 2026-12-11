@@ -25,4 +25,7 @@ public class OrderErrors
 
     public static Error CustomerCannotChangeStatus =
         new("Order.CustomerCannotChangeStatus", "Customers can only cancel their own pending orders", StatusCodes.Status403Forbidden);
+
+    public static Error PaidOrderCannotBeModified =
+        new("Order.PaidOrderCannotBeModified", "A paid order cannot be edited; cancel it to get the money back", StatusCodes.Status400BadRequest);
 }

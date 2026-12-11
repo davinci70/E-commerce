@@ -38,6 +38,12 @@ public class JwtProvider(IOptions<JwtOptions> jwtOptions) : IJwtProvider
         return (token: new JwtSecurityTokenHandler().WriteToken(token), expiresIn: _jwtOptions.ExpiryMinutes);
     }
 
+    /// <summary>
+    /// Reads the user id out of a token that may already have expired. This is the
+    /// lookup the refresh and revoke endpoints use: they are authenticated by the
+    /// refresh token, so an expired access token still identifies the caller. The
+    /// signature is always verified; only the lifetime is skipped.
+    /// </summary>
     public string? ValidateToken(string token)
     {
         var tokenHandler = new JwtSecurityTokenHandler();
@@ -51,6 +57,7 @@ public class JwtProvider(IOptions<JwtOptions> jwtOptions) : IJwtProvider
                 ValidateIssuerSigningKey = true,
                 ValidateIssuer = false,
                 ValidateAudience = false,
+                ValidateLifetime = false,
                 ClockSkew = TimeSpan.Zero
             }, out SecurityToken validatedToken);
 

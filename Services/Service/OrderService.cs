@@ -1,11 +1,12 @@
 namespace e_commerce.Services.Service;
 
-public class OrderService(ApplicationDbContext context, ILogger<OrderService> logger) : IOrderService
+public class OrderService(ApplicationDbContext context, IPaymentService paymentService, ILogger<OrderService> logger) : IOrderService
 {
     private static readonly string[] SortableColumns =
         [nameof(Order.Id), nameof(Order.CreatedOn), nameof(Order.TotalPrice), nameof(Order.Status)];
 
     private readonly ApplicationDbContext _context = context;
+    private readonly IPaymentService _paymentService = paymentService;
     private readonly ILogger<OrderService> _logger = logger;
 
     public async Task<Result<OrderResponse>> GetByIdAsync(int id, string userId, bool isAdmin, CancellationToken cancellationToken = default)
@@ -75,6 +76,18 @@ public class OrderService(ApplicationDbContext context, ILogger<OrderService> lo
 
             await _context.Orders.AddAsync(order, cancellationToken);
             await _context.SaveChangesAsync(cancellationToken);
+
+            // The order owns these lines now, so the cart starts empty again.
+            var cart = await _context.Carts
+                .Include(c => c.CartItems)
+                .FirstOrDefaultAsync(c => c.CreatedById == userId, cancellationToken);
+
+            if (cart is not null)
+            {
+                _context.Carts.Remove(cart);
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+
             await transaction.CommitAsync(cancellationToken);
 
             _logger.LogInformation("Order {OrderId} placed by {UserId} for {Total}", order.Id, userId, order.TotalPrice);
@@ -101,6 +114,14 @@ public class OrderService(ApplicationDbContext context, ILogger<OrderService> lo
 
         if (order is null)
             return Result.Failure(OrderErrors.NotFound);
+
+        // Changing the lines of a paid order would leave the money collected and the
+        // total different; the customer has to cancel instead, which refunds it.
+        var isPaid = await _context.Payments
+            .AnyAsync(p => p.OrderId == order.Id && p.IsPaid && !p.IsRefunded, cancellationToken);
+
+        if (isPaid)
+            return Result.Failure(OrderErrors.PaidOrderCannotBeModified);
 
         var blocked = order.Status switch
         {
@@ -182,10 +203,42 @@ public class OrderService(ApplicationDbContext context, ILogger<OrderService> lo
         if (!OrderStatus.CanTransition(order.Status, newStatus))
             return Result.Failure(OrderErrors.InvalidStatusTransition);
 
+        var previousStatus = order.Status;
+
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
+            if (newStatus is OrderStatus.enOrderStatus.Cancelled)
+            {
+                // The money goes back before the order stops being cancellable. When
+                // Stripe refuses, the order is left exactly as it was.
+                var refund = await _paymentService.RefundAsync(order.Id, cancellationToken);
+
+                if (refund.IsFailure)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+
+                    return Result.Failure(refund.Error);
+                }
+            }
+
+            // The status change is what makes cancelling safe to run twice: the UPDATE
+            // only matches while the order still holds the status that was read, so a
+            // second request loses the race instead of releasing the stock again.
+            var changed = await _context.Orders
+                .Where(candidate => candidate.Id == order.Id && candidate.Status == previousStatus)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(candidate => candidate.Status, newStatus),
+                    cancellationToken);
+
+            if (changed == 0)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+
+                return Result.Failure(OrderErrors.InvalidStatusTransition);
+            }
+
             if (newStatus is OrderStatus.enOrderStatus.Cancelled)
             {
                 // Cancelling releases the reserved units.

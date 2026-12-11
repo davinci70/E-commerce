@@ -45,6 +45,8 @@ public class AuthService(
             var refreshToken = GenerateToken();
             var refreshTokenExpiration = DateTime.UtcNow.AddDays(_refreshTokenExpiryDays);
 
+            RemoveDeadRefreshTokens(user);
+
             user.RefreshTokens.Add(new RefreshToken
             {
                 Token = refreshToken,
@@ -98,6 +100,8 @@ public class AuthService(
         var (newToken, expiresIn) = _jwtProvider.GenerateToken(user, userRoles, userPermissions);
         var newRefreshToken = GenerateToken();
         var refreshTokenExpiration = DateTime.UtcNow.AddDays(_refreshTokenExpiryDays);
+
+        RemoveDeadRefreshTokens(user);
 
         user.RefreshTokens.Add(new RefreshToken
         {
@@ -254,11 +258,40 @@ public class AuthService(
         }
 
         if (result.Succeeded)
+        {
+            // A reset is how a stolen account is usually taken back, so every
+            // refresh token issued before it has to stop working.
+            await RevokeAllRefreshTokensAsync(user);
+
             return Result.Success();
+        }
 
         var error = result.Errors.First();
 
         return Result.Failure(new Error(error.Code, error.Description, StatusCodes.Status401Unauthorized));
+    }
+
+    /// <summary>
+    /// Drops tokens that can no longer be used, so the table does not grow by one row
+    /// per sign-in forever.
+    /// </summary>
+    private static void RemoveDeadRefreshTokens(ApplicationUser user)
+    {
+        foreach (var deadToken in user.RefreshTokens.Where(token => !token.IsActive).ToList())
+            user.RefreshTokens.Remove(deadToken);
+    }
+
+    private async Task RevokeAllRefreshTokensAsync(ApplicationUser user)
+    {
+        var activeTokens = user.RefreshTokens.Where(token => token.IsActive).ToList();
+
+        if (activeTokens.Count == 0)
+            return;
+
+        foreach (var refreshToken in activeTokens)
+            refreshToken.RevokedOn = DateTime.UtcNow;
+
+        await _userManager.UpdateAsync(user);
     }
 
     private static string GenerateToken()

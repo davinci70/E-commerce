@@ -10,7 +10,9 @@ public class ProductTypesController(IProductTypeService productTypeService) : Co
     [AllowAnonymous]
     public async Task<IActionResult> GetAll([FromQuery] RequestFilters filters, CancellationToken cancellationToken)
     {
-        return Ok(await _productTypeService.GetAllAsync(filters, cancellationToken));
+        var result = await _productTypeService.GetAllAsync(filters, cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
     
     [HttpGet("Lockup")]

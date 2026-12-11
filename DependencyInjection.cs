@@ -4,6 +4,7 @@ using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Threading.RateLimiting;
 using e_commerce.Middleware;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -44,11 +45,19 @@ public static class DependencyInjection
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            options.AddFixedWindowLimiter(RateLimitPolicies.Authentication, limiter =>
+            // One bucket per client address. A single shared bucket would let one
+            // visitor spend the whole allowance and lock everybody else out of
+            // signing in and registering.
+            options.AddPolicy(RateLimitPolicies.Authentication, httpContext =>
             {
-                limiter.PermitLimit = 10;
-                limiter.Window = TimeSpan.FromMinutes(1);
-                limiter.QueueLimit = 0;
+                var clientKey = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                return RateLimitPartition.GetFixedWindowLimiter(clientKey, _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                });
             });
         });
 
@@ -64,10 +73,11 @@ public static class DependencyInjection
 
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
 
+        // Mail is optional. A deployment with no SMTP server still has to be able to sign
+        // users in and register them, so the settings are checked when an email is
+        // actually sent (EmailService) instead of when the service is resolved.
         services.AddOptions<MailSettings>()
-            .BindConfiguration(nameof(MailSettings))
-            .ValidateDataAnnotations();
-           // .ValidateOnStart();
+            .BindConfiguration(nameof(MailSettings));
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();

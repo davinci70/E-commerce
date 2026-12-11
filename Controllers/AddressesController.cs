@@ -16,10 +16,9 @@ public class AddressesController(IAddressService addressService) : ControllerBas
     }
     
     [HttpGet("{Id}")]
-    [Authorize(Roles = DefaultRoles.Admin)]
     public async Task<IActionResult> Get([FromRoute] int Id, CancellationToken cancellationToken)
     {
-        var result = await _addressService.GetAsync(Id, cancellationToken);
+        var result = await _addressService.GetAsync(Id, User.IsInRole(DefaultRoles.Admin), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }

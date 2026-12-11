@@ -19,4 +19,7 @@ public class PaymentErrors
 
     public static Error InvalidSignature =
         new("Payment.InvalidSignature", "The webhook signature could not be verified", StatusCodes.Status400BadRequest);
+
+    public static Error RefundFailed =
+        new("Payment.RefundFailed", "The payment could not be refunded, so the order was left unchanged", StatusCodes.Status502BadGateway);
 }

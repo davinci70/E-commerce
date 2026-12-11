@@ -9,19 +9,19 @@ public class AccountController(IUserService userService) : ControllerBase
     private readonly IUserService _userService = userService;
 
     [HttpGet("")]
-    public async Task<IActionResult> Info()
+    public async Task<IActionResult> Info(CancellationToken cancellationToken)
     {
-        var user = await _userService.GetProfileAsync(User.GetUserId()!);
+        var user = await _userService.GetProfileAsync(User.GetUserId()!, cancellationToken);
 
-        return Ok(user.Value);
+        return user.IsSuccess ? Ok(user.Value) : user.ToProblem();
     }
 
     [HttpPut("info")]
-    public async Task<IActionResult> Info([FromBody] UpdateProfileRequest request)
+    public async Task<IActionResult> Info([FromBody] UpdateProfileRequest request, CancellationToken cancellationToken)
     {
-        await _userService.UpdateProfileAsync(User.GetUserId()!, request);
+        var result = await _userService.UpdateProfileAsync(User.GetUserId()!, request, cancellationToken);
 
-        return NoContent();
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
     [HttpPut("change-password")]

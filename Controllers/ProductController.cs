@@ -21,7 +21,13 @@ public class ProductController(IProductService productService) : ControllerBase
 
     [HttpGet("ProductType/{productTypeId:int}")]
     public async Task<IActionResult> GetByProductTypeId([FromRoute] int productTypeId, [FromQuery] RequestFilters filters, CancellationToken cancellationToken)
-        => Ok(await _productService.GetByProductTypeIdAsync(productTypeId, filters, cancellationToken));
+    {
+        var result = await _productService.GetByProductTypeIdAsync(productTypeId, filters, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : result.ToProblem();
+    }
     
     [HttpGet("")]
     [AllowAnonymous]

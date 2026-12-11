@@ -18,10 +18,10 @@ public class AddressService(ApplicationDbContext context, CurrentUser currentUse
         return Result.Success(address.Adapt<AddressResponse>());
     }
 
-    public async Task<Result<AddressResponse>> GetAsync(int Id, CancellationToken cancellationToken = default)
+    public async Task<Result<AddressResponse>> GetAsync(int Id, bool isAdmin, CancellationToken cancellationToken = default)
     {
         var address = await _context.Addresses
-            .Where(x => x.Id == Id && !x.IsDeleted)
+            .Where(x => x.Id == Id && !x.IsDeleted && (isAdmin || x.UserId == _currentUser.UserId))
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
 

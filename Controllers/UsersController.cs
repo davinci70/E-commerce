@@ -10,7 +10,9 @@ public class UsersController(IUserService userService) : ControllerBase
     [HttpGet("")]
     public async Task<IActionResult> GetAll([FromQuery] RequestFilters filters, CancellationToken cancellationToken)
     {
-        return Ok(await _userService.GetAllAsync(filters, cancellationToken));
+        var result = await _userService.GetAllAsync(filters, cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
 
     [HttpGet("{id}")]

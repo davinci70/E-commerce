@@ -30,11 +30,22 @@ public class PaymentService(
         var payment = await _context.Payments
             .FirstOrDefaultAsync(p => p.OrderId == orderId, cancellationToken);
 
+        if (payment is { IsRefunded: true })
+            return Result.Failure<CreatePaymentResponse>(PaymentErrors.CancelledOrder);
+
         if (payment is { IsPaid: true })
             return Result.Failure<CreatePaymentResponse>(PaymentErrors.PaidOrder);
 
+        // An attempt the customer abandoned (they closed the payment page) must not
+        // lock the order out of ever being paid: reuse the intent while Stripe still
+        // accepts it, and open a new one when it cannot be completed any more.
         if (payment is not null)
-            return Result.Failure<CreatePaymentResponse>(PaymentErrors.OngoingPayment);
+        {
+            var reusableClientSecret = await TryReuseIntentAsync(payment, order.TotalPrice, cancellationToken);
+
+            if (reusableClientSecret is not null)
+                return Result.Success(new CreatePaymentResponse(reusableClientSecret));
+        }
 
         var options = new PaymentIntentCreateOptions
         {
@@ -49,22 +60,26 @@ public class PaymentService(
         };
 
         // The API key is passed per request instead of being assigned to Stripe's
-        // static configuration, so two concurrent requests cannot overwrite it.
+        // static configuration, so two concurrent requests cannot overwrite it. The
+        // idempotency key is fixed for the first attempt and keyed by the intent it
+        // replaces afterwards, so a double click cannot open two intents.
         var requestOptions = new RequestOptions
         {
             ApiKey = _stripeSettings.SecretKey,
-            IdempotencyKey = $"order-{order.Id}-{order.TotalPrice:0.00}"
+            IdempotencyKey = $"order-{order.Id}-{payment?.PaymentIntentId ?? "new"}"
         };
 
         var paymentIntent = await new PaymentIntentService().CreateAsync(options, requestOptions, cancellationToken);
 
-        _context.Payments.Add(new Payment
+        if (payment is null)
         {
-            OrderId = order.Id,
-            Amount = order.TotalPrice,
-            Provider = "Stripe",
-            IsPaid = false
-        });
+            payment = new Payment { OrderId = order.Id, Provider = "Stripe" };
+            _context.Payments.Add(payment);
+        }
+
+        payment.Amount = order.TotalPrice;
+        payment.IsPaid = false;
+        payment.PaymentIntentId = paymentIntent.Id;
 
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -109,6 +124,84 @@ public class PaymentService(
         };
     }
 
+    public async Task<Result> RefundAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        var payment = await _context.Payments
+            .FirstOrDefaultAsync(p => p.OrderId == orderId, cancellationToken);
+
+        // Nothing was collected, so there is nothing to give back.
+        if (payment is null || !payment.IsPaid || payment.IsRefunded)
+            return Result.Success();
+
+        if (string.IsNullOrWhiteSpace(payment.PaymentIntentId))
+        {
+            _logger.LogError("Order {OrderId} is marked paid but carries no payment intent to refund", orderId);
+
+            return Result.Failure(PaymentErrors.RefundFailed);
+        }
+
+        try
+        {
+            await new RefundService().CreateAsync(
+                new RefundCreateOptions { PaymentIntent = payment.PaymentIntentId },
+                new RequestOptions
+                {
+                    ApiKey = _stripeSettings.SecretKey,
+                    IdempotencyKey = $"refund-order-{orderId}"
+                },
+                cancellationToken);
+        }
+        catch (StripeException exception)
+        {
+            _logger.LogError(exception, "Stripe refused the refund for order {OrderId}", orderId);
+
+            return Result.Failure(PaymentErrors.RefundFailed);
+        }
+
+        payment.IsRefunded = true;
+        payment.RefundedOn = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Refunded order {OrderId}", orderId);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Returns the client secret of an intent that can still be paid, or null when the
+    /// previous attempt can no longer be completed and a new intent has to be opened.
+    /// </summary>
+    private async Task<string?> TryReuseIntentAsync(Payment payment, decimal expectedTotal, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(payment.PaymentIntentId))
+            return null;
+
+        PaymentIntent intent;
+
+        try
+        {
+            intent = await new PaymentIntentService().GetAsync(
+                payment.PaymentIntentId,
+                new PaymentIntentGetOptions(),
+                new RequestOptions { ApiKey = _stripeSettings.SecretKey },
+                cancellationToken);
+        }
+        catch (StripeException exception)
+        {
+            _logger.LogWarning(exception, "Could not read payment intent {IntentId}", payment.PaymentIntentId);
+
+            return null;
+        }
+
+        var canStillBePaid = intent.Status is "requires_payment_method" or "requires_confirmation" or "requires_action";
+
+        if (!canStillBePaid || intent.Amount != (long)(expectedTotal * 100))
+            return null;
+
+        return intent.ClientSecret;
+    }
+
     private async Task<Result> HandlePaymentSucceededAsync(Event stripeEvent, CancellationToken cancellationToken)
     {
         if (stripeEvent.Data.Object is not PaymentIntent paymentIntent)
@@ -136,16 +229,29 @@ public class PaymentService(
 
         var expectedAmount = (long)(payment.Amount * 100);
 
-        if (paymentIntent.AmountReceived < expectedAmount)
+        // Handing over the goods for less money than they cost, or in another
+        // currency, is a loss nobody would notice. A mismatch is refused and left to
+        // a human instead of being logged and then fulfilled anyway.
+        if (paymentIntent.Status != "succeeded" ||
+            paymentIntent.AmountReceived != expectedAmount ||
+            !string.Equals(paymentIntent.Currency, Currency, StringComparison.OrdinalIgnoreCase))
         {
-            _logger.LogWarning(
-                "Order {OrderId} received {Received} but {Expected} was expected",
+            _logger.LogError(
+                "Refusing to mark order {OrderId} paid: the intent carried {Amount} {Currency} in status {Status}, but {Expected} {ExpectedCurrency} was expected",
                 orderId,
                 paymentIntent.AmountReceived,
-                expectedAmount);
+                paymentIntent.Currency,
+                paymentIntent.Status,
+                expectedAmount,
+                Currency);
+
+            // Answered with a 2xx on purpose: Stripe would retry a rejected event
+            // forever and the payload would never change.
+            return Result.Success();
         }
 
         payment.IsPaid = true;
+        payment.PaymentIntentId = paymentIntent.Id;
 
         var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
 
@@ -153,6 +259,15 @@ public class PaymentService(
             order.Status = OrderStatus.enOrderStatus.Processing;
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        // The customer cancelled while the payment was still in flight. Keeping money
+        // for an order that will not ship is not an option, so it goes straight back.
+        if (order is { Status: OrderStatus.enOrderStatus.Cancelled })
+        {
+            _logger.LogWarning("Order {OrderId} was paid after it was cancelled; refunding it", orderId);
+
+            return await RefundAsync(orderId, cancellationToken);
+        }
 
         _logger.LogInformation("Order {OrderId} marked as paid", orderId);
 

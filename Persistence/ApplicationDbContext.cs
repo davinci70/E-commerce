@@ -44,6 +44,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
             if (entityEntry.State == EntityState.Added)
             {
+                // A few entities opt out of the audit columns, and asking the tracker
+                // for a property that is not mapped throws, so check first.
+                if (entityEntry.Metadata.FindProperty(nameof(AuditableEntity.CreatedById)) is null)
+                    continue;
+
                 var createdByProperty = entityEntry.Property(x => x.CreatedById);
 
                 // Only stamp the user when there is one. Background work and seeding

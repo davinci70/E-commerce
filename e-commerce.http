@@ -1,6 +1,32 @@
-@e_commerce_HostAddress = http://localhost:5151
+@e_commerce_HostAddress = https://localhost:7167
+@token = paste-the-access-token-from-the-login-response
 
-GET {{e_commerce_HostAddress}}/weatherforecast/
+### Liveness (no database access)
+GET {{e_commerce_HostAddress}}/health
+
+### Browse the catalogue, anonymous
+GET {{e_commerce_HostAddress}}/api/product?pageNumber=1&pageSize=10
 Accept: application/json
 
-###
+### Sign in as the seeded admin account
+POST {{e_commerce_HostAddress}}/api/auth
+Content-Type: application/json
+
+{
+  "email": "admin@ecommerce.com",
+  "password": "<the password you set for that account>"
+}
+
+### Who am I
+GET {{e_commerce_HostAddress}}/api/account
+Authorization: Bearer {{token}}
+
+### Put one unit of a product in the cart
+POST {{e_commerce_HostAddress}}/api/cart
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "productId": 1,
+  "quantity": 1
+}

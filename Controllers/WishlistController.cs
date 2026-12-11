@@ -26,7 +26,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
         var result = await _wishlistService.AddAsync(User.GetUserId()!, request, cancellationToken);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetUserWishlist), new {id = result.Value.Id}, result.Value)
+            ? CreatedAtAction(nameof(GetUserWishlist), null, result.Value)
             : result.ToProblem();
     }
 

@@ -13,6 +13,20 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         Exception exception,
         CancellationToken cancellationToken)
     {
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            // The caller hung up. There is nobody left to read a response, and this is
+            // not a server fault, so it is not reported as one.
+            logger.LogInformation(
+                "Request {Method} {Path} was cancelled by the client",
+                httpContext.Request.Method,
+                httpContext.Request.Path);
+
+            httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+
+            return true;
+        }
+
         logger.LogError(
             exception,
             "Unhandled exception while processing {Method} {Path}",

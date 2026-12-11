@@ -89,7 +89,18 @@ public class UserService(
         var result = await _userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
 
         if (result.Succeeded)
+        {
+            // Sessions that were open before the password changed must not survive it.
+            var activeTokens = user.RefreshTokens.Where(token => token.IsActive).ToList();
+
+            foreach (var refreshToken in activeTokens)
+                refreshToken.RevokedOn = DateTime.UtcNow;
+
+            if (activeTokens.Count > 0)
+                await _userManager.UpdateAsync(user);
+
             return Result.Success();
+        }
 
         var error = result.Errors.First();
 

@@ -12,5 +12,8 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.Property(x => x.Amount)
             .HasPrecision(10, 2);
+
+        builder.Property(x => x.PaymentIntentId)
+            .HasMaxLength(100);
     }
 }
