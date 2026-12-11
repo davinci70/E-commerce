@@ -13,9 +13,9 @@ A REST backend for an online store, built with ASP.NET Core 9 and Entity Framewo
 - **Accounts** — registration with email confirmation, login, refresh-token rotation, password reset, lockout after failed attempts.
 - **Authorization** — roles (`Admin`, `Customer`) plus fine-grained permissions (`orders:read`, `products:add`, …) checked by a custom policy provider, so a role can be granted exactly the permissions it needs at runtime.
 - **Catalog** — product types and products with image upload to Cloudinary, discounts, soft delete, search, sorting and pagination. Browsing is anonymous; writes are admin-only.
-- **Cart** — one cart per customer, quantities validated against live stock, totals kept in step with the items it holds.
-- **Orders** — checkout from a saved address, atomic stock reservation, an explicit status lifecycle (`Pending → Processing → Shipped → Delivered`, or `Cancelled` with the stock returned), and order history scoped to the customer who owns it.
-- **Payments** — Stripe PaymentIntents, with a signature-verified and idempotent webhook that marks the order paid.
+- **Cart** — one cart per customer, quantities validated against live stock, totals kept in step with the items it holds. Placing an order empties it.
+- **Orders** — checkout from a saved address, atomic stock reservation, an explicit status lifecycle (`Pending → Processing → Shipped → Delivered`, or `Cancelled` with the stock returned), and order history scoped to the customer who owns it. A paid order cannot be edited; cancelling it refunds it.
+- **Payments** — Stripe PaymentIntents, with a signature-verified and idempotent webhook that marks the order paid. The webhook checks the amount and the currency it actually received before fulfilling anything, an abandoned attempt can be retried instead of locking the order, and cancelling a paid order sends the money back through Stripe.
 - **Reviews and wishlists** — per-product reviews and a wishlist per customer.
 
 ## Architecture
@@ -39,8 +39,8 @@ HTTP → Controller → Service → ApplicationDbContext (EF Core) → SQL Serve
 
 - Services never throw for expected failures. They return `Result.Failure(SomeErrors.SomeCase)`, and `ResultExtensions.ToProblem()` turns that into a problem response carrying the right status code. Unexpected exceptions are caught once, logged, and returned as a 500 by `GlobalExceptionHandler`.
 - Every list endpoint takes `RequestFilters` (page number, page size, search, sort column, sort direction). Sort columns are whitelisted per endpoint, so a query string cannot inject a dynamic LINQ expression.
-- Writes are audited: `CreatedById`, `CreatedOn`, `UpdatedById` and `UpdatedOn` are filled by `ApplicationDbContext.SaveChangesAsync`.
-- Stock is reserved with a conditional `UPDATE … WHERE StockQuantity >= quantity`, so two concurrent checkouts cannot both take the last unit.
+- Writes are audited: `CreatedById`, `CreatedOn`, `UpdatedById` and `UpdatedOn` are filled by `ApplicationDbContext.SaveChangesAsync`, for the entities that map those columns.
+- Stock is reserved with a conditional `UPDATE … WHERE StockQuantity >= quantity`, so two concurrent checkouts cannot both take the last unit. Cancelling moves the status with a conditional `UPDATE … WHERE Status = <the status that was read>`, so a second cancel loses the race instead of returning the stock twice.
 
 ## Tech stack
 
@@ -57,14 +57,14 @@ HTTP → Controller → Service → ApplicationDbContext (EF Core) → SQL Serve
 
 ## Getting started
 
-**Prerequisites:** .NET 9 SDK, SQL Server (LocalDB is enough on Windows), and a Cloudinary account plus a Stripe test account if you want those features.
+**Prerequisites:** .NET 9 SDK, SQL Server (LocalDB is enough on Windows). Cloudinary, Stripe and SMTP are optional: the API starts and the account endpoints work without them, and only the features that need them fail (an image upload, a payment, an email).
 
 ```bash
 git clone https://github.com/davinci70/E-commerce.git
 cd E-commerce
 ```
 
-Secrets are not in the repository. Supply them with user-secrets:
+Secrets are not in the repository. Supply them with user-secrets (the mail settings are only needed if you want the confirmation and reset emails to actually go out):
 
 ```bash
 dotnet user-secrets set "Jwt:Key" "<random string, at least 32 characters>"
@@ -109,7 +109,8 @@ The seed creates the `Admin` and `Customer` roles with their permissions, and an
 
 | Area | Routes | Access |
 |---|---|---|
-| Auth | `POST /api/auth`, `/refresh`, `/revoke-refresh-token`, `/register`, `/confirm-email`, `/resend-confirmation-email`, `/forget-password`, `/reset-password` | Anonymous, rate limited to 10 requests per minute |
+| Health | `GET /health` | Anonymous, no database access |
+| Auth | `POST /api/auth`, `/refresh`, `/revoke-refresh-token`, `/register`, `/confirm-email`, `/resend-confirmation-email`, `/forget-password`, `/reset-password` | Anonymous, rate limited to 10 requests per minute per client address |
 | Account | `GET /api/account`, `PUT /api/account/info`, `PUT /api/account/change-password` | Signed in |
 | Catalog | `GET /api/product`, `/api/product/{id}`, `/api/product/ProductType/{id}`, `GET /api/producttypes` | Anonymous |
 | Catalog admin | `POST/PUT /api/product`, `POST/PUT/DELETE /api/producttypes` | Admin |
@@ -120,7 +121,7 @@ The seed creates the `Admin` and `Customer` roles with their permissions, and an
 | Payments | `POST /api/payment/webhook` | Anonymous, verified by the `Stripe-Signature` header |
 | Reviews | `GET /api/review/{id}`, `GET /api/review/{productId}/product-reviews` | Anonymous |
 | Reviews | `POST/PUT/DELETE /api/review`, `GET /api/review/customer-reviews` | Customer permission |
-| Addresses | `GET /api/addresses/current-user`, `POST /api/addresses`, `PUT /api/addresses/{id}` | Owner |
+| Addresses | `GET /api/addresses/current-user`, `GET /api/addresses/{id}`, `POST /api/addresses`, `PUT /api/addresses/{id}` | Owner, or admin |
 | Wishlist | `GET /api/wishlist/customer-wishlist`, `POST /api/wishlist`, `DELETE /api/wishlist/{productId}` | Customer permission |
 | Users, roles | `/api/users`, `/api/roles` | Admin |
 
@@ -130,11 +131,13 @@ The seed creates the `Admin` and `Customer` roles with their permissions, and an
 dotnet test
 ```
 
-The suite runs against SQLite in memory, so transactions, conditional updates and foreign keys behave as they do in production. It covers stock reservation and discounted pricing, rejection when stock runs out, ordering to another customer's address, order visibility for customers versus admins, illegal status transitions, restocking on cancel, cart totals, the HTTP status of a failed result, and the Cloudinary public id parsing.
+Two layers, 30 tests:
+
+- **Service tests** run against SQLite in memory, so transactions, conditional updates and foreign keys behave as they do in production. They cover stock reservation and discounted pricing, rejection when stock runs out, ordering to another customer's address, order visibility for customers versus admins, illegal status transitions, restocking on cancel, the cart being emptied by an order, the refund that a cancel triggers and the cancel that is refused when the refund fails, a paid order being uneditable, address visibility, cart totals, refresh-token handling, the HTTP status of a failed result, and the Cloudinary public id parsing.
+- **API tests** start the real application through `WebApplicationFactory` and talk to it over HTTP, so routing, the JWT pipeline, the permission policies, the rate limiter, validation and the problem-details responses are all exercised: the app boots and answers `/health`, serves its OpenAPI document, refuses anonymous callers, keeps a customer out of admin routes, registers a new account, and signs in, refreshes and revokes a session.
 
 ## Roadmap
 
-- Integration tests through `WebApplicationFactory` against a real SQL Server container.
 - `docker compose up` for the API and the database.
 - Product search with full-text indexing instead of `LIKE`.
 - Refresh tokens bound to a device, with reuse detection.
