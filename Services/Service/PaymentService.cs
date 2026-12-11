@@ -108,7 +108,10 @@ public class PaymentService(
 
         try
         {
-            stripeEvent = EventUtility.ConstructEvent(json, signature, _stripeSettings.WebhookSecret);
+            // The Stripe CLI and the account's webhook endpoints can send events tagged with an
+            // API version older than the one this Stripe.net build targets. The signature is still
+            // valid, so parse the event instead of rejecting it over the version tag.
+            stripeEvent = EventUtility.ConstructEvent(json, signature, _stripeSettings.WebhookSecret, throwOnApiVersionMismatch: false);
         }
         catch (StripeException exception)
         {
